@@ -3,9 +3,12 @@ import type { Agencia, AgenciaLista, AgenciaPayload, FiltrosAgencias, KpisAgenci
 
 const BASE = '/gestion-agencias'
 
-export function logoAgenciaUrl(nombreArchivo: string | null): string | null {
-  if (!nombreArchivo) return null
-  return `${http.defaults.baseURL}${BASE}/logo/${nombreArchivo}`
+export function logoAgenciaUrl(id: number | null, logoPath: string | null): string | null {
+  if (!id || !logoPath) return null
+  // Si ya es una URL completa (empieza con /api/), usarla directamente.
+  // Si es solo el nombre de archivo, construir la URL completa.
+  if (logoPath.startsWith('/api/')) return logoPath
+  return `/api/gestion-agencias/${id}/logo/${logoPath}`
 }
 
 export function listarAgencias(

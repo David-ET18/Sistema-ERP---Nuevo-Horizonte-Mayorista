@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 
 import type { Agencia, AgenciaLista, FiltrosAgencias, KpisAgencias, PaginacionAgencias } from '../types'
@@ -9,6 +10,7 @@ import {
   kpisAgencias,
   listarAgencias,
   listarCategorias,
+  logoAgenciaUrl,
 } from '../services/agenciaService'
 import { extractErrorMessage } from '@/api/http'
 import ConfirmDialog from '@/components/ConfirmDialog'
@@ -312,7 +314,7 @@ export default function GestionAgenciasPage() {
               {!loading &&
                 data?.content.map((a) => {
                   // Apuntamos directamente al endpoint binario del backend
-                  const logo = a.logoUrl ? a.logoUrl : null
+                  const logo = a.id ? logoAgenciaUrl(a.id, a.logoUrl) : null
 
                   return (
                     <tr

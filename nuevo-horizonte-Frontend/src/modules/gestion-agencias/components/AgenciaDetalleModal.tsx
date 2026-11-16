@@ -50,7 +50,7 @@ export default function AgenciaDetalleModal({ id, onClose, onEditar, puedeEditar
       })
   }, [id, negativo])
 
-  const logo = logoAgenciaUrl(agencia?.logoUrl ?? null)
+  const logo = agencia ? logoAgenciaUrl(agencia.id, agencia.logoUrl ?? null) : null
 
   function marca(etiqueta: string) {
     if (!cambio) return { resaltado: null as ResaltadoCampo | null, anterior: null as string | null }
