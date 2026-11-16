@@ -24,6 +24,7 @@ import com.example.demo.modulos.gestionAgencias.entity.Agencia;
 import com.example.demo.modulos.gestionAgencias.mapper.AgenciaMapper;
 import com.example.demo.modulos.gestionAgencias.repository.AgenciaRepository;
 import com.example.demo.modulos.notificaciones.service.NotificacionService;
+import com.example.demo.util.Cambios;
 import com.example.demo.util.Specifications;
 
 import jakarta.persistence.criteria.Predicate;
@@ -96,10 +97,9 @@ public class AgenciaService {
 		Agencia agencia = new Agencia();
 		AgenciaMapper.aplicar(agencia, request);
 		Agencia guardada = agenciaRepository.save(agencia);
-		notificar("Nueva agencia: " + AgenciaMapper.nombre(guardada),
+		notificar(guardada.getId(), "CREADO", "Nueva agencia: " + AgenciaMapper.nombre(guardada),
 				"Se registró la agencia " + AgenciaMapper.nombre(guardada) + ".",
-				"RUC: " + guardada.getRuc() + " · Categoría: " + guardada.getCategoria()
-						+ " · Estado: " + (guardada.isActivo() ? "activa" : "inactiva"));
+				detalleAlta(guardada));
 		return AgenciaMapper.toDetalleDTO(guardada);
 	}
 
@@ -107,12 +107,39 @@ public class AgenciaService {
 	public AgenciaDetalleDTO actualizar(Long id, AgenciaRequest request) {
 		validarRuc(request.ruc(), id);
 		Agencia agencia = obtener(id);
+
+		String razonSocialAnterior = agencia.getRazonSocial();
+		String nombreComercialAnterior = agencia.getNombreComercial();
+		String rucAnterior = agencia.getRuc();
+		String categoriaAnterior = agencia.getCategoria();
+		String contactoAnterior = agencia.getContactoNombre();
+		String telefonoAnterior = agencia.getContactoTelefono();
+		String correoAnterior = agencia.getContactoEmail();
+		String ciudadAnterior = agencia.getCiudad();
+		String ejecutivoAnterior = agencia.getEjecutivoAsignado();
+		boolean prioritariaAnterior = agencia.isEsPrioritaria();
+		boolean activaAnterior = agencia.isActivo();
+
 		AgenciaMapper.aplicar(agencia, request);
 		Agencia guardada = agenciaRepository.save(agencia);
-		notificar("Agencia actualizada: " + AgenciaMapper.nombre(guardada),
+
+		String detalle = new Cambios()
+				.add("Razón social", razonSocialAnterior, guardada.getRazonSocial())
+				.add("Nombre comercial", nombreComercialAnterior, guardada.getNombreComercial())
+				.add("RUC", rucAnterior, guardada.getRuc())
+				.add("Categoría", categoriaAnterior, guardada.getCategoria())
+				.add("Persona de contacto", contactoAnterior, guardada.getContactoNombre())
+				.add("Teléfono", telefonoAnterior, guardada.getContactoTelefono())
+				.add("Email", correoAnterior, guardada.getContactoEmail())
+				.add("Ciudad", ciudadAnterior, guardada.getCiudad())
+				.add("Ejecutivo asignado", ejecutivoAnterior, guardada.getEjecutivoAsignado())
+				.add("Prioritaria", prioritariaAnterior, guardada.isEsPrioritaria())
+				.add("Estado", activaAnterior ? "Activa" : "Inactiva", guardada.isActivo() ? "Activa" : "Inactiva")
+				.toString();
+
+		notificar(guardada.getId(), "ACTUALIZADO", "Agencia actualizada: " + AgenciaMapper.nombre(guardada),
 				"Se actualizaron los datos de la agencia " + AgenciaMapper.nombre(guardada) + ".",
-				"RUC: " + guardada.getRuc() + " · Categoría: " + guardada.getCategoria()
-						+ " · Estado: " + (guardada.isActivo() ? "activa" : "inactiva"));
+				detalle.isBlank() ? "No se detectaron cambios visibles." : detalle);
 		return AgenciaMapper.toDetalleDTO(guardada);
 	}
 
@@ -125,9 +152,9 @@ public class AgenciaService {
 		Agencia agencia = obtener(id);
 		agencia.setActivo(false);
 		agenciaRepository.save(agencia);
-		notificar("Agencia desactivada: " + AgenciaMapper.nombre(agencia),
+		notificar(id, "NEGATIVO", "Agencia desactivada: " + AgenciaMapper.nombre(agencia),
 				"La agencia " + AgenciaMapper.nombre(agencia) + " fue desactivada.",
-				"RUC: " + agencia.getRuc() + " · Estado: inactiva");
+				"Estado: Inactiva (antes Activa) · RUC: " + agencia.getRuc());
 	}
 
 	@Transactional
@@ -135,9 +162,26 @@ public class AgenciaService {
 		Agencia agencia = obtener(id);
 		agencia.setActivo(true);
 		agenciaRepository.save(agencia);
-		notificar("Agencia reactivada: " + AgenciaMapper.nombre(agencia),
+		notificar(id, "POSITIVO", "Agencia reactivada: " + AgenciaMapper.nombre(agencia),
 				"La agencia " + AgenciaMapper.nombre(agencia) + " volvió a estar activa.",
-				"RUC: " + agencia.getRuc() + " · Estado: activa");
+				"Estado: Activa (antes Inactiva) · RUC: " + agencia.getRuc());
+	}
+
+	/** Detalle de un alta: todos los campos con su valor actual. */
+	private String detalleAlta(Agencia agencia) {
+		return new Cambios()
+				.addForzado("Razón social", null, agencia.getRazonSocial())
+				.addForzado("Nombre comercial", null, agencia.getNombreComercial())
+				.addForzado("RUC", null, agencia.getRuc())
+				.addForzado("Categoría", null, agencia.getCategoria())
+				.addForzado("Persona de contacto", null, agencia.getContactoNombre())
+				.addForzado("Teléfono", null, agencia.getContactoTelefono())
+				.addForzado("Email", null, agencia.getContactoEmail())
+				.addForzado("Ciudad", null, agencia.getCiudad())
+				.addForzado("Ejecutivo asignado", null, agencia.getEjecutivoAsignado())
+				.addForzado("Prioritaria", null, agencia.isEsPrioritaria())
+				.addForzado("Estado", null, agencia.isActivo() ? "Activa" : "Inactiva")
+				.toString();
 	}
 
 	@Transactional
@@ -157,6 +201,14 @@ public class AgenciaService {
 	private void notificar(String titulo, String mensaje, String detalle) {
 		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
 				NotificacionService.TIPO_AGENCIA, "/gestion-agencias",
+				notificacionService.actorActual(), detalle);
+	}
+
+	/** Variante que abre y resalta la agencia exacta en el modulo. */
+	private void notificar(Long id, String accion, String titulo, String mensaje, String detalle) {
+		String enlace = "/gestion-agencias?destacar=" + id + "&accion=" + accion;
+		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
+				NotificacionService.TIPO_AGENCIA, enlace,
 				notificacionService.actorActual(), detalle);
 	}
 

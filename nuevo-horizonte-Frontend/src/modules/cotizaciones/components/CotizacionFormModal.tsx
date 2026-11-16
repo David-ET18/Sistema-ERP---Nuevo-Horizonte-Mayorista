@@ -4,13 +4,14 @@ import type {
   Agencia,
   Cotizacion,
   CotizacionRequest,
+  Paquete,
   Tarifa,
 } from '../types'
 import {
   actualizarCotizacion,
-  cambiarEstadoCotizacion,
   crearCotizacion,
   listarAgencias,
+  listarPaquetes,
   listarTarifasVigentes,
 } from '../services/cotizacionService'
 import { formatDateDDMMYYYY, formatMonto } from '../utils'
@@ -63,6 +64,23 @@ interface CotizacionFormState {
 
 const LINEA_VACIA: LineaForm = { tarifaId: '', numPasajeros: '2' }
 
+/** Valor del selector para un paquete; las tarifas usan su id numerico. */
+const PREFIJO_PAQUETE = 'P:'
+
+function codigoPaquete(id: number) {
+  return `${PREFIJO_PAQUETE}${id}`
+}
+
+function referenciaLinea(valor: string): { tipo: 'tarifa' | 'paquete'; id: number } | null {
+  if (!valor) return null
+  if (valor.startsWith(PREFIJO_PAQUETE)) {
+    const id = Number(valor.slice(PREFIJO_PAQUETE.length))
+    return Number.isFinite(id) && id > 0 ? { tipo: 'paquete', id } : null
+  }
+  const id = Number(valor)
+  return Number.isFinite(id) && id > 0 ? { tipo: 'tarifa', id } : null
+}
+
 const VACIO: CotizacionFormState = {
   agenciaId: '',
   fechaViaje: '',
@@ -87,6 +105,7 @@ export default function CotizacionFormModal({
   const [paso, setPaso] = useState(1)
   const [agencias, setAgencias] = useState<Agencia[]>([])
   const [tarifas, setTarifas] = useState<Tarifa[]>([])
+  const [paquetes, setPaquetes] = useState<Paquete[]>([])
   const [formEdicion, setFormEdicion] = useState<CotizacionFormState>(VACIO)
   const [danos, setDanos] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -128,14 +147,16 @@ export default function CotizacionFormModal({
   useEffect(() => {
     let vivo = true
     setCargando(true)
-    Promise.allSettled([listarAgencias(), listarTarifasVigentes()]).then(
-      ([agenciasResp, tarifasResp]) => {
+    Promise.allSettled([listarAgencias(), listarTarifasVigentes(), listarPaquetes()]).then(
+      ([agenciasResp, tarifasResp, paquetesResp]) => {
         if (!vivo) return
         const fallas: string[] = []
         if (agenciasResp.status === 'fulfilled') setAgencias(agenciasResp.value)
         else fallas.push('agencias')
         if (tarifasResp.status === 'fulfilled') setTarifas(tarifasResp.value)
         else fallas.push('tarifas')
+        if (paquetesResp.status === 'fulfilled') setPaquetes(paquetesResp.value)
+        else fallas.push('paquetes')
         if (fallas.length) {
           setDanos(
             `No se pudieron cargar ${fallas.join(' ni ')}. Cerrá y volvé a abrir el formulario para reintentar.`,
@@ -158,7 +179,12 @@ export default function CotizacionFormModal({
       margenPct: String(cotizacion.margenPorcentaje ?? 15),
       lineas: cotizacion.lineas.length
         ? cotizacion.lineas.map((linea) => ({
-            tarifaId: String(linea.tarifaId),
+            tarifaId:
+              linea.tarifaId != null
+                ? String(linea.tarifaId)
+                : linea.paqueteId != null
+                  ? codigoPaquete(linea.paqueteId)
+                  : '',
             numPasajeros: String(linea.cantidadPax),
           }))
         : [{ ...LINEA_VACIA }],
@@ -173,6 +199,7 @@ export default function CotizacionFormModal({
     const mapa = new Map<number, Tarifa>()
     tarifas.forEach((tarifa) => mapa.set(tarifa.id, tarifa))
     cotizacion?.lineas.forEach((linea) => {
+      if (linea.tarifaId == null) return
       if (!mapa.has(linea.tarifaId)) {
         mapa.set(linea.tarifaId, {
           id: linea.tarifaId,
@@ -180,10 +207,14 @@ export default function CotizacionFormModal({
           destino: linea.destino,
           destinoId: 0,
           proveedor: linea.proveedor,
-          precio: linea.precioUnitario,
+          precio: linea.precioBase ?? linea.precioUnitario,
           moneda: linea.moneda,
           fechaDesde: '',
           fechaHasta: '',
+          promocionId: linea.promocionId,
+          promocionNombre: linea.promocion,
+          descuentoPorcentaje: linea.descuentoPorcentaje,
+          precioFinal: linea.precioUnitario,
         })
       }
     })
@@ -201,19 +232,58 @@ export default function CotizacionFormModal({
     return [...grupos.entries()].sort(([a], [b]) => a.localeCompare(b))
   }, [tarifasDisponibles])
 
+  // Igual que con las tarifas: incluye los paquetes que ya usa la cotizacion
+  // aunque hoy no esten activos, para no perder la linea al editarla.
+  const paquetesDisponibles = useMemo(() => {
+    const mapa = new Map<number, Paquete>()
+    paquetes.forEach((paquete) => mapa.set(paquete.id, paquete))
+    cotizacion?.lineas.forEach((linea) => {
+      if (linea.paqueteId != null && !mapa.has(linea.paqueteId)) {
+        mapa.set(linea.paqueteId, {
+          id: linea.paqueteId,
+          nombre: linea.servicio,
+          destino: linea.destino,
+          precioDesde: linea.precioBase ?? linea.precioUnitario,
+          moneda: linea.moneda,
+        })
+      }
+    })
+    return [...mapa.values()].sort((a, b) =>
+      `${a.destino ?? ''}${a.nombre}`.localeCompare(`${b.destino ?? ''}${b.nombre}`),
+    )
+  }, [paquetes, cotizacion])
+
   const lineasCalculadas = lineas.map((linea, indice) => {
-    const tarifa = tarifasDisponibles.find((t) => String(t.id) === linea.tarifaId)
+    const referencia = referenciaLinea(linea.tarifaId)
+    const tarifa =
+      referencia?.tipo === 'tarifa'
+        ? tarifasDisponibles.find((t) => t.id === referencia.id)
+        : undefined
+    const paquete =
+      referencia?.tipo === 'paquete'
+        ? paquetesDisponibles.find((p) => p.id === referencia.id)
+        : undefined
     const cantidad = Number(linea.numPasajeros) || 0
+    const precioUnitario = tarifa
+      ? (tarifa.precioFinal ?? tarifa.precio)
+      : (paquete?.precioDesde ?? 0)
     return {
       indice,
       linea,
       tarifa,
+      paquete,
       cantidad,
-      subtotal: tarifa ? tarifa.precio * cantidad : 0,
+      precioUnitario,
+      subtotal: precioUnitario * cantidad,
+      ahorro: tarifa ? (tarifa.precio - precioUnitario) * cantidad : 0,
+      producto: tarifa ? tarifa.servicio : (paquete?.nombre ?? ''),
+      destino: tarifa ? tarifa.destino : (paquete?.destino ?? ''),
+      proveedor: tarifa ? tarifa.proveedor : 'Paquete turístico',
     }
   })
 
   const costoBase = lineasCalculadas.reduce((suma, linea) => suma + linea.subtotal, 0)
+  const ahorroTotal = lineasCalculadas.reduce((suma, linea) => suma + linea.ahorro, 0)
   const margenMonto = (costoBase * (Number(margenPct) || 0)) / 100
   const precioVenta = costoBase + margenMonto
   const total = precioVenta
@@ -255,10 +325,14 @@ export default function CotizacionFormModal({
       fechaViaje: fechaViaje || null,
       serviciosAdicionales: serviciosAdicionales.trim(),
       margenPorcentaje: Number(margenPct) || 0,
-      lineas: lineas.map((linea) => ({
-        tarifaId: Number(linea.tarifaId),
-        cantidadPax: Number(linea.numPasajeros),
-      })),
+      lineas: lineas.map((linea) => {
+        const referencia = referenciaLinea(linea.tarifaId)
+        return {
+          tarifaId: referencia?.tipo === 'tarifa' ? referencia.id : null,
+          paqueteId: referencia?.tipo === 'paquete' ? referencia.id : null,
+          cantidadPax: Number(linea.numPasajeros),
+        }
+      }),
     }
   }
 
@@ -328,22 +402,9 @@ export default function CotizacionFormModal({
   async function siguiente() {
     const payload = prepararDatos()
     if (!payload) return
-    setSaving(true)
-    const eraEdicion = Boolean(guardado)
-    try {
-      await guardar(payload)
-      onSaved()
-      toast(
-        eraEdicion ? 'Cotización actualizada correctamente' : 'Cotización guardada correctamente',
-        'success',
-      )
-      setPaso(2)
-    } catch (err) {
-      setDanos(extractErrorMessage(err))
-      toast('No se pudo guardar la cotización', 'error')
-    } finally {
-      setSaving(false)
-    }
+    // No se guarda aquí: el envío hace un único guardado con estado ENVIADA.
+    // Así se evita que una misma cotización genere dos notificaciones.
+    setPaso(2)
   }
 
   async function enviar() {
@@ -351,10 +412,8 @@ export default function CotizacionFormModal({
     if (!payload) return
     setSaving(true)
     try {
-      // Se guarda siempre antes de enviar, y se usa el registro devuelto por
-      // `guardar` (antes se leia `guardado`, que seguia en null tras crear).
-      const cotizacionGuardada = await guardar(payload)
-      await cambiarEstadoCotizacion(cotizacionGuardada.id, 'ENVIADA')
+      // Un solo guardado: datos + estado ENVIADA en la misma operación.
+      await guardar({ ...payload, estado: 'ENVIADA' })
       limpiarFormulario()
       onSaved()
       toast('Cotización enviada correctamente', 'success')
@@ -370,8 +429,12 @@ export default function CotizacionFormModal({
   function generarPDF() {
     const agencia = agenciaSeleccionada?.nombre ?? ''
     const filas = lineasCalculadas
-      .map(({ tarifa, cantidad, subtotal }) => {
-        return `<tr><td>${tarifa?.destino ?? '-'}</td><td>${tarifa?.servicio ?? '-'}</td><td>${tarifa?.proveedor ?? '-'}</td><td>${cantidad}</td><td>${formatMonto(tarifa?.precio ?? 0)}</td><td>${formatMonto(subtotal)}</td></tr>`
+      .map(({ tarifa, producto, destino, proveedor, cantidad, precioUnitario, subtotal }) => {
+        const promo = tarifa?.promocionNombre
+          ? `${tarifa.promocionNombre} (-${Number(tarifa.descuentoPorcentaje ?? 0)}%)`
+          : '-'
+        const precioLista = tarifa ? tarifa.precio : precioUnitario
+        return `<tr><td>${destino || '-'}</td><td>${producto || '-'}</td><td>${proveedor || '-'}</td><td>${cantidad}</td><td>${formatMonto(precioLista)}</td><td>${promo}</td><td>${formatMonto(precioUnitario)}</td><td>${formatMonto(subtotal)}</td></tr>`
       })
       .join('')
     const contenido = `
@@ -409,12 +472,13 @@ export default function CotizacionFormModal({
 
   <h2>Productos</h2>
   <table>
-    <tr><th>Destino</th><th>Producto</th><th>Proveedor</th><th>Pax</th><th>Precio unit.</th><th>Subtotal</th></tr>
+    <tr><th>Destino</th><th>Producto</th><th>Proveedor</th><th>Pax</th><th>Precio lista</th><th>Promoción</th><th>Precio unit.</th><th>Subtotal</th></tr>
     ${filas}
   </table>
 
   <h2>Resumen estimado</h2>
-  <div class="fila"><span>Costo base</span><span>${formatMonto(costoBase)}</span></div>
+  <div class="fila"><span>Costo neto (con promociones)</span><span>${formatMonto(costoBase)}</span></div>
+  ${ahorroTotal > 0 ? `<div class="fila"><span>Ahorro por promociones</span><span>-${formatMonto(ahorroTotal)}</span></div>` : ''}
   <div class="fila"><span>Margen</span><span>${formatMonto(margenMonto)}</span></div>
   <div class="fila"><span>Precio de venta</span><span>${formatMonto(precioVenta)}</span></div>
   <div class="total">Total estimado: ${formatMonto(total)}</div>
@@ -495,7 +559,7 @@ export default function CotizacionFormModal({
         )}
         {cargando && (
           <p className="mx-6 mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-[13px] text-blue-700">
-            Cargando agencias y tarifas...
+            Cargando agencias, tarifas y paquetes...
           </p>
         )}
 
@@ -547,7 +611,7 @@ export default function CotizacionFormModal({
                   </div>
 
                   <div className="mt-3 flex flex-col gap-3">
-                    {lineasCalculadas.map(({ indice, linea, tarifa, subtotal }) => (
+                    {lineasCalculadas.map(({ indice, linea, tarifa, paquete, precioUnitario, subtotal }) => (
                       <div
                         key={indice}
                         className="rounded-xl border border-gray-200 bg-gray-50/70 p-4"
@@ -586,12 +650,27 @@ export default function CotizacionFormModal({
                                   {opciones.map((opcion) => (
                                     <option key={opcion.id} value={opcion.id}>
                                       {opcion.servicio} · {opcion.proveedor} ·{' '}
-                                      {formatMonto(opcion.precio)}
+                                      {formatMonto(opcion.precioFinal ?? opcion.precio)}
+                                      {opcion.descuentoPorcentaje
+                                        ? ` (-${Number(opcion.descuentoPorcentaje)}% promoción)`
+                                        : ''}
                                       {opcion.fechaDesde ? '' : ' (tarifa vencida)'}
                                     </option>
                                   ))}
                                 </optgroup>
                               ))}
+                              {paquetesDisponibles.length > 0 && (
+                                <optgroup label="Paquetes turísticos">
+                                  {paquetesDisponibles.map((paquete) => (
+                                    <option key={codigoPaquete(paquete.id)} value={codigoPaquete(paquete.id)}>
+                                      {paquete.nombre} · {paquete.destino ?? 'Sin destino'} ·{' '}
+                                      {paquete.precioDesde != null
+                                        ? `${formatMonto(paquete.precioDesde)}${paquete.moneda ? ` ${paquete.moneda}` : ''}`
+                                        : 'sin precio'}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              )}
                             </select>
                           </label>
                           <label className="flex flex-col gap-1 text-[13px] text-gray-500">
@@ -610,9 +689,24 @@ export default function CotizacionFormModal({
 
                         <div className="mt-3 flex items-center justify-between rounded-lg bg-white px-3 py-2 ring-1 ring-gray-200">
                           <span className="text-[11px] text-gray-500">
-                            {tarifa
-                              ? `${formatMonto(tarifa.precio)} × ${linea.numPasajeros || 0} pax`
-                              : 'Selecciona un producto para ver el subtotal'}
+                            {tarifa || paquete ? (
+                              <>
+                                {formatMonto(precioUnitario)} × {linea.numPasajeros || 0} pax
+                                {paquete && (
+                                  <span className="ml-1.5 inline-flex items-center rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
+                                    Paquete
+                                  </span>
+                                )}
+                                {tarifa?.promocionNombre && (
+                                  <span className="ml-1.5 inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                    {tarifa.promocionNombre} · -
+                                    {Number(tarifa.descuentoPorcentaje ?? 0)}%
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              'Selecciona un producto para ver el subtotal'
+                            )}
                           </span>
                           <span className="text-sm font-semibold text-gray-900">
                             {formatMonto(subtotal)}
@@ -681,24 +775,29 @@ export default function CotizacionFormModal({
 
                 <div className="flex flex-col gap-2">
                   <p className="text-[13px] font-semibold text-gray-700">Productos</p>
-                  {lineasCalculadas.map(({ indice, tarifa, cantidad, subtotal }) => (
+                  {lineasCalculadas.map(
+                    ({ indice, tarifa, producto, destino, proveedor, cantidad, subtotal }) => (
                     <div
                       key={indice}
                       className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 px-3.5 py-2.5 text-[13px]"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-medium text-gray-800">
-                          {tarifa?.servicio ?? '-'}
+                          {producto || '-'}
                         </p>
                         <p className="truncate text-xs text-gray-500">
-                          {tarifa?.destino ?? '-'} · {tarifa?.proveedor ?? '-'} · {cantidad} pax
+                          {destino || '-'} · {proveedor || '-'} · {cantidad} pax
+                          {tarifa?.promocionNombre
+                            ? ` · ${tarifa.promocionNombre} (-${Number(tarifa.descuentoPorcentaje ?? 0)}%)`
+                            : ''}
                         </p>
                       </div>
                       <span className="shrink-0 font-semibold text-gray-900">
                         {formatMonto(subtotal)}
                       </span>
                     </div>
-                  ))}
+                    ),
+                  )}
                 </div>
 
                 <p className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-[13px] text-blue-700">
@@ -720,9 +819,15 @@ export default function CotizacionFormModal({
               </p>
               <div className="flex flex-col gap-2 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-gray-500">Costo base</span>
+                  <span className="text-gray-500">Costo neto (con promociones)</span>
                   <span className="font-medium text-gray-800">{formatMonto(costoBase)}</span>
                 </div>
+                {ahorroTotal > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-emerald-600">Ahorro por promociones</span>
+                    <span className="font-medium text-emerald-700">-{formatMonto(ahorroTotal)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-gray-500">Margen</span>
                   <span className="font-medium text-gray-800">{formatMonto(margenMonto)}</span>

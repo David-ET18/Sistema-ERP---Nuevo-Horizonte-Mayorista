@@ -5,6 +5,15 @@ import { detallePaquete } from '../services/paqueteService'
 import { extractErrorMessage } from '@/api/http'
 import { formatDate } from '@/utils/format'
 import DetalleModal from '@/components/DetalleModal'
+import type { FilaDetalle } from '@/components/DetalleModal'
+import { AvisoCambioCard } from '@/components/AvisoCambio'
+import type { ContextoCambio } from '@/modules/notificaciones/utils/cambio'
+import {
+  descripcionAfectada,
+  esAccionNegativa,
+  resaltadoDeCampo,
+  valorAnteriorDeCampo,
+} from '@/modules/notificaciones/utils/cambio'
 import {
   IconCalendar,
   IconCheckCircle,
@@ -18,44 +27,65 @@ import {
 interface Props {
   id: number
   onClose: () => void
+  /** Contexto de la notificación cuando se llega desde un aviso. */
+  cambio?: ContextoCambio | null
 }
 
-export default function PaqueteDetalleModal({ id, onClose }: Props) {
+export default function PaqueteDetalleModal({ id, onClose, cambio = null }: Props) {
   const [paquete, setPaquete] = useState<Paquete | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const negativo = cambio ? esAccionNegativa(cambio.accion) : false
+  const referencia = cambio ? descripcionAfectada(cambio) : null
+
   useEffect(() => {
+    setError(null)
     detallePaquete(id)
       .then(setPaquete)
-      .catch((err) => setError(extractErrorMessage(err)))
-  }, [id])
+      .catch((err) => {
+        // En una baja el registro puede haber desaparecido: el aviso rojo lo explica.
+        if (!negativo) setError(extractErrorMessage(err))
+      })
+  }, [id, negativo])
 
-  const filas = paquete
+  function marca(etiqueta: string): Pick<FilaDetalle, 'resaltado' | 'valorAnterior'> {
+    if (!cambio) return {}
+    return {
+      resaltado: resaltadoDeCampo(cambio, etiqueta) ?? undefined,
+      valorAnterior: valorAnteriorDeCampo(cambio, etiqueta),
+    }
+  }
+
+  const filas: FilaDetalle[] = paquete
     ? [
-        { etiqueta: 'Destino', valor: paquete.destino || '-', icono: <IconStar className="h-3.5 w-3.5" /> },
-        { etiqueta: 'Categoría', valor: paquete.categoria || '-', icono: <IconInfo className="h-3.5 w-3.5" /> },
-        { etiqueta: 'Duración', valor: paquete.duracionTexto || '-', icono: <IconClock className="h-3.5 w-3.5" /> },
+        { etiqueta: 'Destino', valor: paquete.destino || '-', icono: <IconStar className="h-3.5 w-3.5" />, ...marca('Destino') },
+        { etiqueta: 'Categoría', valor: paquete.categoria || '-', icono: <IconInfo className="h-3.5 w-3.5" />, ...marca('Categoría') },
+        { etiqueta: 'Duración', valor: paquete.duracionTexto || '-', icono: <IconClock className="h-3.5 w-3.5" />, ...marca('Duración') },
         {
           etiqueta: 'Precio desde',
           valor: paquete.precioDesde != null ? `${paquete.moneda} ${paquete.precioDesde.toFixed(2)}` : '-',
           icono: <IconMoney className="h-3.5 w-3.5" />,
+          ...marca('Precio desde'),
         },
-        { etiqueta: 'Estado', valor: paquete.estado, icono: <IconCheckCircle className="h-3.5 w-3.5" /> },
-        { etiqueta: 'Destacado', valor: paquete.destacado ? 'Sí' : 'No', icono: <IconTrendingUp className="h-3.5 w-3.5" /> },
+        { etiqueta: 'Estado', valor: paquete.estado, icono: <IconCheckCircle className="h-3.5 w-3.5" />, ...marca('Estado') },
+        { etiqueta: 'Destacado', valor: paquete.destacado ? 'Sí' : 'No', icono: <IconTrendingUp className="h-3.5 w-3.5" />, ...marca('Destacado') },
         {
           etiqueta: 'Inicio de viaje',
           valor: paquete.fechaInicioViaje ? formatDate(paquete.fechaInicioViaje) : '-',
           icono: <IconCalendar className="h-3.5 w-3.5" />,
+          ...marca('Inicio de viaje'),
         },
         {
           etiqueta: 'Fin de viaje',
           valor: paquete.fechaFinViaje ? formatDate(paquete.fechaFinViaje) : '-',
           icono: <IconCalendar className="h-3.5 w-3.5" />,
+          ...marca('Fin de viaje'),
         },
         {
           etiqueta: 'Cierre de venta',
           valor: paquete.fechaCierreVenta ? formatDate(paquete.fechaCierreVenta) : '-',
           icono: <IconClock className="h-3.5 w-3.5" />,
+          ...marca('Cierre de venta'),
         },
         { etiqueta: 'Creado', valor: formatDate(paquete.fechaCreacion), icono: <IconCalendar className="h-3.5 w-3.5" /> },
         {
@@ -68,13 +98,30 @@ export default function PaqueteDetalleModal({ id, onClose }: Props) {
 
   return (
     <DetalleModal
-      titulo={paquete?.nombre ?? 'Paquete'}
-      subtitulo={paquete?.destino ?? undefined}
+      titulo={paquete?.nombre ?? (negativo ? 'Paquete eliminado' : 'Paquete')}
+      subtitulo={paquete?.destino ?? referencia ?? undefined}
       filas={filas}
       onClose={onClose}
     >
+      {cambio && <AvisoCambioCard contexto={cambio} />}
+
+      {negativo && !paquete && (
+        <div className="aviso-cambio-rojo flex flex-col gap-1.5 rounded-xl border border-red-300 bg-red-50/80 px-4 py-4">
+          <p className="text-[13px] font-semibold text-red-800">Este paquete ya no está disponible</p>
+          <p className="text-[12px] leading-relaxed text-red-700/85">
+            El aviso corresponde a una eliminación o desactivación. El registro se conserva en el
+            historial del módulo para no perder trazabilidad.
+          </p>
+          {referencia && (
+            <p className="aviso-campo-eliminado mt-1 inline-flex w-fit items-center rounded-md px-2 py-1 text-[12.5px] font-semibold">
+              {referencia}
+            </p>
+          )}
+        </div>
+      )}
+
       {error && <p className="text-[13px] text-red-700">{error}</p>}
-      {!paquete && !error && <p className="text-sm text-gray-500">Cargando paquete...</p>}
+      {!paquete && !error && !negativo && <p className="text-sm text-gray-500">Cargando paquete...</p>}
 
       {paquete?.descripcion && (
         <div className="flex flex-col gap-1">

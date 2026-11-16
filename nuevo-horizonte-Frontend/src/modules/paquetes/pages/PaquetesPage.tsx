@@ -20,6 +20,12 @@ import {
 import { formatDate } from '@/utils/format'
 import PaqueteDetalleModal from '../components/PaqueteDetalleModal'
 import {
+  cambioDelDetalle,
+  useAbrirDestacado,
+  useDesplazarAFila,
+  useDestacarCambio,
+} from '@/modules/notificaciones/hooks/useDestacarCambio'
+import {
   IconCheckCircle,
   IconChevronLeft,
   IconChevronRight,
@@ -69,6 +75,11 @@ export default function PaquetesPage() {
   const [detalleId, setDetalleId] = useState<number | null>(null)
   const [aEliminar, setAEliminar] = useState<PaqueteLista | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+
+  // Notificación → abrir la vista previa (ojo) del paquete exacto.
+  const { contexto: contextoCambio, claseFila } = useDestacarCambio()
+  useAbrirDestacado(contextoCambio.id, setDetalleId)
+  useDesplazarAFila(contextoCambio.id, Boolean(data))
 
   const puedeCrear = canCreateModule(MODULO)
   const puedeEditar = canUpdateModule(MODULO)
@@ -285,7 +296,7 @@ export default function PaquetesPage() {
 
       <div className="overflow-hidden rounded-xl bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="tabla-datos tabla-zebra tabla-filas w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-gray-500">
                 <th className="px-4 py-3 font-semibold">Paquete</th>
@@ -301,7 +312,11 @@ export default function PaquetesPage() {
             <tbody>
               {!loading &&
                 data?.content.map((p) => (
-                  <tr key={p.id} className="border-t border-gray-100 hover:bg-gray-50/60">
+                  <tr
+                    key={p.id}
+                    data-notif-id={p.id}
+                    className={`border-t border-gray-100 hover:bg-gray-50/60 ${claseFila(p.id)}`}
+                  >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         {p.destacado && (
@@ -432,7 +447,11 @@ export default function PaquetesPage() {
       </div>
 
       {detalleId !== null && (
-        <PaqueteDetalleModal id={detalleId} onClose={() => setDetalleId(null)} />
+        <PaqueteDetalleModal
+          id={detalleId}
+          onClose={() => setDetalleId(null)}
+          cambio={cambioDelDetalle(contextoCambio, detalleId)}
+        />
       )}
 
       <ConfirmDialog

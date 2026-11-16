@@ -17,6 +17,9 @@ import {
 } from '../services/promocionesService'
 import { extractErrorMessage } from '@/api/http'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import CountUp from '@/components/CountUp'
+import EmptyState from '@/components/EmptyState'
+import PageHeader from '@/components/PageHeader'
 import {
   IconCalendar,
   IconCheckCircle,
@@ -40,6 +43,12 @@ import {
 import { useNotificacionesStore } from '@/store/notificacionesStore'
 import { useToastStore } from '@/store/toastStore'
 import PromocionDetalleModal from '../components/PromocionDetalleModal'
+import {
+  cambioDelDetalle,
+  useAbrirDestacado,
+  useDesplazarAFila,
+  useDestacarCambio,
+} from '@/modules/notificaciones/hooks/useDestacarCambio'
 import PromocionFormPanel from '../components/PromocionFormPanel'
 
 const MODULO = 'promociones'
@@ -93,6 +102,11 @@ export default function PromocionesPage() {
   const [accionId, setAccionId] = useState<number | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
 
+  // Notificación → abrir la vista previa (ojo) de la promoción exacta.
+  const { contexto: contextoCambio, claseFila } = useDestacarCambio()
+  useAbrirDestacado(contextoCambio.id, setDetalleId)
+  useDesplazarAFila(contextoCambio.id, data?.content != null)
+
   const puedeCrear = canCreateModule(MODULO)
   const puedeEditar = canUpdateModule(MODULO)
   const puedeEliminar = canDeleteModule(MODULO)
@@ -145,18 +159,56 @@ export default function PromocionesPage() {
   }
 
   async function alternarEstado(promocion: Promocion) {
+    const estabaActiva = promocion.activa
     setAccionId(promocion.id)
+
+    // Optimista: el cambio se refleja de inmediato y se revierte si la API falla.
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            content: prev.content.map((p) =>
+              p.id === promocion.id ? { ...p, activa: !estabaActiva } : p,
+            ),
+          }
+        : prev,
+    )
+    setKpis((prev) =>
+      prev ? { ...prev, activas: Math.max(0, prev.activas + (estabaActiva ? -1 : 1)) } : prev,
+    )
+
     try {
-      const actualizada = await cambiarEstadoPromocion(promocion.id, !promocion.activa)
+      const actualizada = await cambiarEstadoPromocion(promocion.id, !estabaActiva)
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              content: prev.content.map((p) => (p.id === actualizada.id ? actualizada : p)),
+            }
+          : prev,
+      )
+      kpisPromociones().then(setKpis).catch(() => undefined)
       toast(
         actualizada.activa
           ? `Promoción "${actualizada.nombre}" activada. Se notificó a los usuarios activos.`
           : `Promoción "${actualizada.nombre}" desactivada`,
         'success',
       )
-      recargar(false)
       void refrescarNotifs()
     } catch (err) {
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              content: prev.content.map((p) =>
+                p.id === promocion.id ? { ...p, activa: estabaActiva } : p,
+              ),
+            }
+          : prev,
+      )
+      setKpis((prev) =>
+        prev ? { ...prev, activas: Math.max(0, prev.activas + (estabaActiva ? 1 : -1)) } : prev,
+      )
       toast(`No se pudo cambiar el estado: ${extractErrorMessage(err)}`, 'error')
     } finally {
       setAccionId(null)
@@ -218,24 +270,23 @@ export default function PromocionesPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-gray-900">Gestión de Promociones</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Descuentos y ofertas especiales con imagen, vigencia y notificación automática.
-          </p>
-        </div>
-        {puedeCrear && (
-          <button
-            type="button"
-            onClick={abrirNueva}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-dark"
-          >
-            <IconPlus />
-            Nueva promoción
-          </button>
-        )}
-      </div>
+      <PageHeader
+        title="Gestión de Promociones"
+        description="Descuentos y ofertas especiales con imagen, vigencia y notificación automática."
+        breadcrumb={[{ label: 'Inicio', to: '/' }, { label: 'Promociones' }]}
+        actions={
+          puedeCrear && (
+            <button
+              type="button"
+              onClick={abrirNueva}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white transition-all hover:-translate-y-0.5 hover:bg-brand-dark hover:shadow-lg active:translate-y-0 active:scale-[0.99]"
+            >
+              <IconPlus />
+              Nueva promoción
+            </button>
+          )
+        }
+      />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {cards.map((card) => (
@@ -244,7 +295,9 @@ export default function PromocionesPage() {
               <card.Icon className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-2xl font-bold leading-tight text-gray-900">{card.valor}</p>
+              <p className="text-2xl font-bold leading-tight text-gray-900">
+                <CountUp value={card.valor} />
+              </p>
               <p className="truncate text-[12px] text-gray-500">{card.etiqueta}</p>
             </div>
           </div>
@@ -341,47 +394,58 @@ export default function PromocionesPage() {
       {loading && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-80 animate-pulse rounded-2xl bg-white shadow-sm" />
+            <div key={i} className="overflow-hidden rounded-2xl bg-white shadow-sm">
+              <div className="skeleton h-44 rounded-none" />
+              <div className="flex flex-col gap-2.5 p-4">
+                <div className="skeleton h-4 w-2/3" />
+                <div className="skeleton h-3 w-1/3" />
+                <div className="skeleton h-3 w-full" />
+                <div className="skeleton h-3 w-4/5" />
+                <div className="skeleton mt-1 h-5 w-1/2" />
+              </div>
+            </div>
           ))}
         </div>
       )}
 
       {!loading && (data?.content.length ?? 0) === 0 && (
-        <div className="rounded-2xl bg-white px-6 py-16 text-center shadow-sm">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-500">
-            <IconStar className="h-7 w-7" />
-          </span>
-          <p className="mt-4 text-sm font-semibold text-gray-800">No hay promociones para mostrar</p>
-          <p className="mt-1 text-[13px] text-gray-500">
-            Crea una campaña con imagen y descuento para verla como tarjeta.
-          </p>
-          {puedeCrear && (
-            <button
-              type="button"
-              onClick={abrirNueva}
-              className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark"
-            >
-              <IconPlus /> Nueva promoción
-            </button>
-          )}
+        <div className="rounded-2xl bg-white shadow-sm">
+          <EmptyState
+            ilustracion
+            title="No hay promociones para mostrar"
+            description="Crea una campaña con imagen y descuento para verla como tarjeta."
+            action={
+              puedeCrear && (
+                <button
+                  type="button"
+                  onClick={abrirNueva}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-dark"
+                >
+                  <IconPlus /> Nueva promoción
+                </button>
+              )
+            }
+          />
         </div>
       )}
 
       {!loading && (data?.content.length ?? 0) > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {data?.content.map((promocion) => (
+          {data?.content.map((promocion, indice) => (
             <article
               key={promocion.id}
-              className={`group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 transition-shadow hover:shadow-md ${
+              data-notif-id={promocion.id}
+              className={`group animate-fade-up tarjeta-elevable flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ${
                 promocion.destacada ? 'ring-2 ring-amber-300/70' : 'ring-gray-100'
-              }`}
+              } ${claseFila(promocion.id)}`}
+              style={{ animationDelay: `${Math.min(indice, 8) * 45}ms` }}
             >
               <div className="relative h-44 overflow-hidden bg-gradient-to-br from-brand to-sky-500">
                 {promocion.tieneImagen ? (
                   <img
                     src={urlImagenPromocion(promocion.id, promocion.fechaActualizacion)}
                     alt={promocion.nombre}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
                     loading="lazy"
                   />
                 ) : (
@@ -393,7 +457,7 @@ export default function PromocionesPage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
 
                 <span
-                  className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm ${
+                  className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm transition-colors duration-300 ${
                     ESTADO_ESTILOS[promocion.estadoVigencia] ?? 'bg-gray-600 text-white'
                   }`}
                 >
@@ -401,12 +465,12 @@ export default function PromocionesPage() {
                 </span>
 
                 {promocion.destacada && (
-                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-amber-950 shadow-sm">
+                  <span className="badge-destacada absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-amber-950 shadow-sm">
                     <IconStar className="h-3 w-3" /> Destacada
                   </span>
                 )}
 
-                <span className="absolute bottom-3 left-3 rounded-xl bg-white px-3 py-1.5 text-lg font-extrabold text-red-600 shadow-lg">
+                <span className="cinta-descuento absolute bottom-3 left-0 z-10 py-1.5 pl-3.5 pr-3 text-lg font-extrabold text-white">
                   -{promocion.descuentoPorcentaje}%
                 </span>
               </div>
@@ -559,7 +623,11 @@ export default function PromocionesPage() {
       )}
 
       {detalleId !== null && (
-        <PromocionDetalleModal id={detalleId} onClose={() => setDetalleId(null)} />
+        <PromocionDetalleModal
+          id={detalleId}
+          onClose={() => setDetalleId(null)}
+          cambio={cambioDelDetalle(contextoCambio, detalleId)}
+        />
       )}
 
       <ConfirmDialog

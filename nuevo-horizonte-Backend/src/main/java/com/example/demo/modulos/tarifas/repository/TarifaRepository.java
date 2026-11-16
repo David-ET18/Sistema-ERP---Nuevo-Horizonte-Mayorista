@@ -14,13 +14,18 @@ import java.util.List;
 
 public interface TarifaRepository extends JpaRepository<Tarifa, Long>, JpaSpecificationExecutor<Tarifa> {
 
+	/**
+	 * Tarifas que se pueden cotizar: las no vencidas. Se alinea con el estado
+	 * "VIGENTE" del modulo Tarifas, que solo mira fechaHasta; asi una tarifa de
+	 * una temporada futura tambien se puede cotizar desde hoy.
+	 */
 	@Query("""
 			select t from Tarifa t
 			join fetch t.proveedor
 			join fetch t.servicio
 			join fetch t.destino
-			where t.fechaDesde <= current_date and t.fechaHasta >= current_date
-			order by t.servicio.nombre, t.destino.nombre
+			where t.fechaHasta >= current_date
+			order by t.servicio.nombre, t.destino.nombre, t.fechaDesde
 			""")
 	List<Tarifa> findVigentes();
 
@@ -39,11 +44,12 @@ public interface TarifaRepository extends JpaRepository<Tarifa, Long>, JpaSpecif
 	/**
 	 * Precio vigente mas bajo por servicio. Lo usa el formulario de promociones
 	 * para proponer el precio original (catalogo.servicio no guarda precio).
+	 * Se toma la misma regla que {@link #findVigentes()}: no vencida.
 	 */
 	@Query("""
 			select t.servicio.id as servicioId, min(t.precio) as precio
 			from Tarifa t
-			where t.fechaDesde <= current_date and t.fechaHasta >= current_date
+			where t.fechaHasta >= current_date
 			group by t.servicio.id
 			""")
 	List<PrecioMinimoServicio> findPrecioMinimoVigentePorServicio();

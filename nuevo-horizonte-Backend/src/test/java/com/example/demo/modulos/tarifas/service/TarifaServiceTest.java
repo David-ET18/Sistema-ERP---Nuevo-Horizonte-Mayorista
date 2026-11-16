@@ -7,6 +7,8 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
@@ -27,6 +29,8 @@ import com.example.demo.modulos.catalogo.repository.ServicioRepository;
 import com.example.demo.modulos.gestionUsuariosRolesPermisos.entity.Usuario;
 import com.example.demo.modulos.gestionUsuariosRolesPermisos.repository.UsuarioRepository;
 import com.example.demo.modulos.notificaciones.service.NotificacionService;
+import com.example.demo.modulos.promociones.entity.Promocion;
+import com.example.demo.modulos.promociones.service.PromocionService;
 import com.example.demo.modulos.proveedores.entity.Proveedor;
 import com.example.demo.modulos.proveedores.repository.ProveedorRepository;
 import com.example.demo.modulos.tarifas.dto.TarifaDetalleDTO;
@@ -61,6 +65,9 @@ class TarifaServiceTest {
 	private CotizacionDetalleRepository cotizacionDetalleRepository;
 
 	@Mock
+	private PromocionService promocionService;
+
+	@Mock
 	private NotificacionService notificacionService;
 
 	private TarifaService service;
@@ -68,7 +75,8 @@ class TarifaServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new TarifaService(tarifaRepository, proveedorRepository, servicioRepository, destinoRepository,
-				usuarioRepository, ventaRepository, cotizacionDetalleRepository, notificacionService);
+				usuarioRepository, ventaRepository, cotizacionDetalleRepository, promocionService,
+				notificacionService);
 		org.mockito.Mockito.lenient().when(proveedorRepository.findById(1L)).thenReturn(Optional.of(proveedor()));
 		org.mockito.Mockito.lenient().when(servicioRepository.findById(2L)).thenReturn(Optional.of(servicio()));
 		org.mockito.Mockito.lenient().when(destinoRepository.findById(3L)).thenReturn(Optional.of(destino()));
@@ -235,6 +243,39 @@ class TarifaServiceTest {
 	@Test
 	void monedas_devuelvePenUsdEur() {
 		assertThat(service.monedas()).containsExactly("PEN", "USD", "EUR");
+	}
+
+	@Test
+	void listarVigentes_aplicaLaPromocionVigenteDelServicio() {
+		Tarifa tarifa = tarifaExistente(new BigDecimal("120.00"));
+		when(tarifaRepository.findVigentes()).thenReturn(List.of(tarifa));
+		Promocion promocion = new Promocion();
+		promocion.setId(5L);
+		promocion.setNombre("Verano");
+		promocion.setDescuentoPorcentaje(new BigDecimal("10"));
+		when(promocionService.vigentes(any(LocalDate.class)))
+				.thenReturn(new PromocionService.PromocionesVigentes(Map.of(2L, promocion), null));
+
+		var resultado = service.listarVigentes();
+
+		assertThat(resultado).hasSize(1);
+		assertThat(resultado.get(0).precio()).isEqualByComparingTo("120.00");
+		assertThat(resultado.get(0).precioFinal()).isEqualByComparingTo("108.00");
+		assertThat(resultado.get(0).promocionId()).isEqualTo(5L);
+		assertThat(resultado.get(0).descuentoPorcentaje()).isEqualByComparingTo("10");
+	}
+
+	@Test
+	void listarVigentes_sinPromocionDejaElPrecioDeLaTarifa() {
+		Tarifa tarifa = tarifaExistente(new BigDecimal("120.00"));
+		when(tarifaRepository.findVigentes()).thenReturn(List.of(tarifa));
+		when(promocionService.vigentes(any(LocalDate.class)))
+				.thenReturn(new PromocionService.PromocionesVigentes(Map.of(), null));
+
+		var resultado = service.listarVigentes();
+
+		assertThat(resultado.get(0).precioFinal()).isEqualByComparingTo("120.00");
+		assertThat(resultado.get(0).promocionId()).isNull();
 	}
 
 	private TarifaRequest request(Long proveedorId, BigDecimal precio) {

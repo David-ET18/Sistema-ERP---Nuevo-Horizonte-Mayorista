@@ -85,9 +85,19 @@ export default function LoginPage() {
       <AuthBranding />
 
       {/* Panel derecho: formulario */}
-      <main className="relative flex items-center justify-center bg-white p-6 pb-24">
+      <main className="relative flex items-center justify-center overflow-hidden bg-white p-6 pb-24">
+        {/* Halo decorativo muy sutil detras del formulario */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(29,78,216,0.10),transparent_70%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(20,59,114,0.08),transparent_70%)]"
+        />
+
         <form
-          className="flex w-full max-w-md flex-col gap-5"
+          className="animate-fade-up relative flex w-full max-w-md flex-col gap-5"
           onSubmit={handleSubmit}
         >
           <header>

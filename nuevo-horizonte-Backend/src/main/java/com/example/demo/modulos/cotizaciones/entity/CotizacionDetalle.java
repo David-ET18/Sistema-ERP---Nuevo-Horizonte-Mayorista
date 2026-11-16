@@ -28,8 +28,12 @@ public class CotizacionDetalle {
 	private Cotizacion cotizacion;
 
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "id_tarifa", nullable = false)
+	@JoinColumn(name = "id_tarifa")
 	private Tarifa tarifa;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "id_paquete")
+	private Paquete paquete;
 
 	@Column(name = "precio_unitario", nullable = false, precision = 10, scale = 2)
 	private BigDecimal precioUnitario;
@@ -62,6 +66,14 @@ public class CotizacionDetalle {
 
 	public void setTarifa(Tarifa tarifa) {
 		this.tarifa = tarifa;
+	}
+
+	public Paquete getPaquete() {
+		return paquete;
+	}
+
+	public void setPaquete(Paquete paquete) {
+		this.paquete = paquete;
 	}
 
 	public BigDecimal getPrecioUnitario() {

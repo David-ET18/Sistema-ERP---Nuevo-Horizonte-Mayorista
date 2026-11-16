@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import type { ReactElement, SVGProps } from 'react'
 
 import BrandLogo from '@/components/BrandLogo'
+import AvisoCambioGlobal from '@/components/AvisoCambio'
 import NotificacionesModal from '@/components/NotificacionesModal'
 import { useAuthStore } from '@/modules/gestion-usuarios-roles-permisos/store/authStore'
 import { useNotificacionesStore } from '@/store/notificacionesStore'
@@ -225,7 +226,7 @@ export default function Layout() {
       {/* ===== Zona principal ===== */}
       <div className="min-w-0">
         {/* Topbar */}
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-gray-200 bg-white px-8 py-4">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white px-8">
           <h1 className="text-lg font-semibold text-gray-800">
             Hola, {firstName}
           </h1>
@@ -320,6 +321,7 @@ export default function Layout() {
 
         {/* Contenido */}
         <main className="p-8">
+          <AvisoCambioGlobal />
           <Outlet />
         </main>
       </div>

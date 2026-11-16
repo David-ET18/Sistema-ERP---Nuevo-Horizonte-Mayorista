@@ -27,6 +27,7 @@ import com.example.demo.modulos.proveedores.dto.ProveedorRequest;
 import com.example.demo.modulos.proveedores.entity.Proveedor;
 import com.example.demo.modulos.proveedores.mapper.ProveedorMapper;
 import com.example.demo.modulos.proveedores.repository.ProveedorRepository;
+import com.example.demo.util.Cambios;
 import com.example.demo.util.Specifications;
 
 import jakarta.persistence.criteria.Predicate;
@@ -111,9 +112,9 @@ public class ProveedorService {
 		Proveedor proveedor = new Proveedor();
 		ProveedorMapper.aplicar(proveedor, request, resolverDestino(request.destinoId()));
 		Proveedor guardado = proveedorRepository.save(proveedor);
-		notificar("Nuevo proveedor: " + ProveedorMapper.nombre(guardado),
+		notificar(guardado.getId(), "CREADO", "Nuevo proveedor: " + ProveedorMapper.nombre(guardado),
 				"Se registró el proveedor " + ProveedorMapper.nombre(guardado) + ".",
-				"RUC: " + guardado.getRuc() + " · Tipo: " + guardado.getTipoProveedor());
+				detalleAlta(guardado));
 		return ProveedorMapper.toDetalleDTO(guardado);
 	}
 
@@ -121,11 +122,37 @@ public class ProveedorService {
 	public ProveedorDetalleDTO actualizar(Long id, ProveedorRequest request) {
 		validarRuc(request.ruc(), id);
 		Proveedor proveedor = obtener(id);
+
+		String razonSocialAnterior = proveedor.getRazonSocial();
+		String nombreComercialAnterior = proveedor.getNombreComercial();
+		String rucAnterior = proveedor.getRuc();
+		String tipoAnterior = proveedor.getTipoProveedor();
+		String contactoAnterior = proveedor.getContactoNombre();
+		String telefonoAnterior = proveedor.getContactoTelefono();
+		String correoAnterior = proveedor.getContactoEmail();
+		String destinoAnterior = nombreDestino(proveedor);
+		String condicionesAnterior = proveedor.getCondicionesComerciales();
+		boolean activoAnterior = proveedor.isActivo();
+
 		ProveedorMapper.aplicar(proveedor, request, resolverDestino(request.destinoId()));
 		Proveedor guardado = proveedorRepository.save(proveedor);
-		notificar("Proveedor actualizado: " + ProveedorMapper.nombre(guardado),
+
+		String detalle = new Cambios()
+				.add("Razón social", razonSocialAnterior, guardado.getRazonSocial())
+				.add("Nombre comercial", nombreComercialAnterior, guardado.getNombreComercial())
+				.add("RUC", rucAnterior, guardado.getRuc())
+				.add("Tipo", tipoAnterior, guardado.getTipoProveedor())
+				.add("Persona de contacto", contactoAnterior, guardado.getContactoNombre())
+				.add("Teléfono", telefonoAnterior, guardado.getContactoTelefono())
+				.add("Correo", correoAnterior, guardado.getContactoEmail())
+				.add("Destino", destinoAnterior, nombreDestino(guardado))
+				.add("Condiciones comerciales", condicionesAnterior, guardado.getCondicionesComerciales())
+				.add("Estado", activoAnterior ? "Activo" : "Inactivo", guardado.isActivo() ? "Activo" : "Inactivo")
+				.toString();
+
+		notificar(guardado.getId(), "ACTUALIZADO", "Proveedor actualizado: " + ProveedorMapper.nombre(guardado),
 				"Se actualizaron los datos del proveedor " + ProveedorMapper.nombre(guardado) + ".",
-				"RUC: " + guardado.getRuc() + " · Tipo: " + guardado.getTipoProveedor());
+				detalle.isBlank() ? "No se detectaron cambios visibles." : detalle);
 		return ProveedorMapper.toDetalleDTO(guardado);
 	}
 
@@ -139,9 +166,9 @@ public class ProveedorService {
 		Proveedor proveedor = obtener(id);
 		proveedor.setActivo(false);
 		proveedorRepository.save(proveedor);
-		notificar("Proveedor desactivado: " + ProveedorMapper.nombre(proveedor),
+		notificar(id, "NEGATIVO", "Proveedor desactivado: " + ProveedorMapper.nombre(proveedor),
 				"El proveedor " + ProveedorMapper.nombre(proveedor) + " fue desactivado.",
-				"RUC: " + proveedor.getRuc() + " · Estado: inactivo");
+				"Estado: Inactivo (antes Activo) · RUC: " + proveedor.getRuc());
 	}
 
 	@Transactional
@@ -149,9 +176,29 @@ public class ProveedorService {
 		Proveedor proveedor = obtener(id);
 		proveedor.setActivo(true);
 		proveedorRepository.save(proveedor);
-		notificar("Proveedor reactivado: " + ProveedorMapper.nombre(proveedor),
+		notificar(id, "POSITIVO", "Proveedor reactivado: " + ProveedorMapper.nombre(proveedor),
 				"El proveedor " + ProveedorMapper.nombre(proveedor) + " volvió a estar activo.",
-				"RUC: " + proveedor.getRuc() + " · Estado: activo");
+				"Estado: Activo (antes Inactivo) · RUC: " + proveedor.getRuc());
+	}
+
+	/** Detalle de un alta: todos los campos con su valor actual. */
+	private String detalleAlta(Proveedor proveedor) {
+		return new Cambios()
+				.addForzado("Razón social", null, proveedor.getRazonSocial())
+				.addForzado("Nombre comercial", null, proveedor.getNombreComercial())
+				.addForzado("RUC", null, proveedor.getRuc())
+				.addForzado("Tipo", null, proveedor.getTipoProveedor())
+				.addForzado("Persona de contacto", null, proveedor.getContactoNombre())
+				.addForzado("Teléfono", null, proveedor.getContactoTelefono())
+				.addForzado("Correo", null, proveedor.getContactoEmail())
+				.addForzado("Destino", null, nombreDestino(proveedor))
+				.addForzado("Condiciones comerciales", null, proveedor.getCondicionesComerciales())
+				.addForzado("Estado", null, proveedor.isActivo() ? "Activo" : "Inactivo")
+				.toString();
+	}
+
+	private String nombreDestino(Proveedor proveedor) {
+		return proveedor.getDestino() != null ? proveedor.getDestino().getNombre() : null;
 	}
 
 	private Destino resolverDestino(Long destinoId) {
@@ -166,6 +213,14 @@ public class ProveedorService {
 	private void notificar(String titulo, String mensaje, String detalle) {
 		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
 				NotificacionService.TIPO_PROVEEDOR, "/proveedores",
+				notificacionService.actorActual(), detalle);
+	}
+
+	/** Variante que abre y resalta el proveedor exacto en el modulo. */
+	private void notificar(Long id, String accion, String titulo, String mensaje, String detalle) {
+		String enlace = "/proveedores?destacar=" + id + "&accion=" + accion;
+		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
+				NotificacionService.TIPO_PROVEEDOR, enlace,
 				notificacionService.actorActual(), detalle);
 	}
 

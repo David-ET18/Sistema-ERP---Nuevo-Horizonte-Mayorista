@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import type { Agencia } from '../types'
 import type { AgenciaFichaResumen, HistorialComercialItem, NotaSeguimiento, ResumenComercial } from '../ficha-types'
@@ -12,7 +13,24 @@ import {
 import { logoAgenciaUrl } from '../services/agenciaService'
 import { extractErrorMessage } from '@/api/http'
 import { formatDate } from '@/utils/format'
-import { IconMail, IconPhone, IconPlus, IconSearch } from '@/components/icons'
+import PageHeader from '@/components/PageHeader'
+import {
+  IconBriefcase,
+  IconBuilding,
+  IconCalendar,
+  IconCheckCircle,
+  IconClock,
+  IconHandshake,
+  IconInfo,
+  IconMail,
+  IconMoney,
+  IconPhone,
+  IconPlus,
+  IconSearch,
+  IconStar,
+  IconUsers,
+  IconX,
+} from '@/components/icons'
 
 export default function AgenciaFichaPage() {
   const [q, setQ] = useState('')
@@ -86,89 +104,167 @@ export default function AgenciaFichaPage() {
     return `S/ ${valor.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }
 
+  const nombreVisible = agencia ? agencia.nombreComercial || agencia.razonSocial : ''
+  const logo = agencia ? logoAgenciaUrl(agencia.logoUrl) : null
+
   return (
-    <section className="flex flex-col gap-5">
-      <div>
-        <h2 className="text-xl font-semibold text-gray-900">Agencias / Clientes B2B</h2>
-        <p className="mt-1 text-sm text-gray-500">Panel comercial 360 por agencia</p>
-      </div>
+    <section className="flex flex-col gap-4">
+      <PageHeader
+        icon={<IconBuilding className="h-5 w-5" />}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <span className="bg-gradient-to-r from-brand via-blue-700 to-sky-500 bg-clip-text text-transparent">
+              Panel comercial 360
+            </span>
+            <span className="hidden rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-brand uppercase sm:inline">
+              360°
+            </span>
+          </span>
+        }
+        description="Ficha completa por agencia: contacto, historial de cotizaciones y ventas, compras acumuladas y notas de seguimiento."
+        breadcrumb={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Gestión de agencias', to: '/gestion-agencias' },
+          { label: 'Panel comercial' },
+        ]}
+        actions={
+          <Link
+            to="/gestion-agencias"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+          >
+            Ver listado de agencias
+          </Link>
+        }
+      />
 
-      {error && <p className="text-[13px] text-red-700">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-[13px] text-red-700"
+        >
+          {error}
+        </p>
+      )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_1fr_340px]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[270px_minmax(0,1fr)_310px] 2xl:grid-cols-[300px_minmax(0,1fr)_340px]">
         {/* ---- Lista de agencias ---- */}
-        <div className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm">
-          <div className="flex gap-2">
-            <div className="relative flex-1">
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-gray-200/70 bg-white shadow-sm">
+          <div className="border-b border-gray-100 px-4 py-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
+                <IconBuilding className="h-4 w-4 text-brand" />
+                Agencias
+              </h3>
+              <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand">
+                {lista.length}
+              </span>
+            </div>
+
+            <div className="relative mt-3">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
                 <IconSearch />
               </span>
               <input
                 type="text"
                 placeholder="Buscar agencia..."
-                className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-brand"
+                className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-8 text-[13px] text-gray-800 transition-colors placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-brand/30 focus:outline-none"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') buscar()
                 }}
               />
+              {q && (
+                <button
+                  type="button"
+                  onClick={limpiarFiltros}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-200 hover:text-gray-600"
+                >
+                  <IconX className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
-            {q && (
-              <button
-                type="button"
-                onClick={limpiarFiltros}
-                className="shrink-0 cursor-pointer rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-600 hover:bg-gray-100"
-              >
-                Limpiar
-              </button>
-            )}
           </div>
 
-          <div className="flex max-h-[70vh] flex-col gap-2 overflow-y-auto pr-1">
-            {loadingLista && <p className="py-6 text-center text-sm text-gray-400">Cargando agencias...</p>}
+          <div className="flex max-h-[calc(100vh-20rem)] flex-col gap-1.5 overflow-y-auto p-2">
+            {loadingLista &&
+              Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-2.5 rounded-xl p-2.5">
+                  <div className="skeleton h-10 w-10 shrink-0 rounded-xl" />
+                  <div className="flex flex-1 flex-col gap-1.5">
+                    <div className="skeleton h-3 w-2/3" />
+                    <div className="skeleton h-2.5 w-1/2" />
+                  </div>
+                </div>
+              ))}
+
             {!loadingLista && lista.length === 0 && (
-              <p className="py-6 text-center text-sm text-gray-400">No hay agencias que coincidan</p>
+              <div className="flex flex-col items-center gap-2 py-8 text-center">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                  <IconBuilding />
+                </span>
+                <p className="text-[12.5px] text-gray-500">No hay agencias que coincidan</p>
+              </div>
             )}
+
             {!loadingLista &&
               lista.map((a) => {
-                const logo = logoAgenciaUrl(a.logoUrl)
+                const logoItem = logoAgenciaUrl(a.logoUrl)
                 const activa = seleccionadaId === a.id
                 return (
                   <button
                     key={a.id}
                     type="button"
                     onClick={() => setSeleccionadaId(a.id)}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
-                      activa ? 'border-brand bg-brand/5' : 'border-gray-100 hover:bg-gray-50'
+                    aria-current={activa ? 'true' : undefined}
+                    className={`group relative flex w-full cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
+                      activa
+                        ? 'border-brand/40 bg-brand/5 shadow-sm ring-1 ring-brand/15'
+                        : 'border-transparent hover:border-gray-200 hover:bg-gray-50'
                     }`}
                   >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-900 text-sm font-semibold text-white">
-                      {logo ? (
-                        <img src={logo} alt="" className="h-full w-full object-cover" />
+                    {activa && (
+                      <span className="absolute inset-y-2.5 left-0 w-0.5 rounded-full bg-brand" />
+                    )}
+
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-blue-700 to-blue-900 text-[12px] font-semibold text-white ring-1 ring-blue-900/10">
+                      {logoItem ? (
+                        <img src={logoItem} alt="" className="h-full w-full object-cover" />
                       ) : (
                         a.nombre.slice(0, 2).toUpperCase()
                       )}
                     </div>
+
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-semibold text-gray-900">{a.nombre}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[13px] font-semibold text-gray-900">
+                          {a.nombre}
+                        </span>
                         {a.esPrioritaria && (
-                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                            Top 10
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-700">
+                            <IconStar className="h-2.5 w-2.5" />
+                            Top
                           </span>
                         )}
                       </div>
-                      <span className="text-xs text-gray-400">
-                        Última interacción: {a.ultimaInteraccion ? formatDate(a.ultimaInteraccion) : 'Sin registros'}
-                      </span>
-                      <span
-                        className={`w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          a.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'
-                        }`}
-                      >
-                        {a.activo ? 'Activo' : 'Inactivo'}
-                      </span>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex min-w-0 items-center gap-1 text-[10.5px] text-gray-400">
+                          <IconClock className="h-3 w-3 shrink-0" />
+                          <span className="truncate">
+                            {a.ultimaInteraccion ? formatDate(a.ultimaInteraccion) : 'Sin registros'}
+                          </span>
+                        </span>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-medium ${
+                            a.activo ? 'text-emerald-600' : 'text-gray-400'
+                          }`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          {a.activo ? 'Activa' : 'Inactiva'}
+                        </span>
+                      </div>
                     </div>
                   </button>
                 )
@@ -177,111 +273,288 @@ export default function AgenciaFichaPage() {
         </div>
 
         {/* ---- Detalle de la agencia ---- */}
-        {!agencia || loadingDetalle ? (
-          <div className="flex items-center justify-center rounded-xl bg-white p-10 text-sm text-gray-400 shadow-sm lg:col-span-2">
-            {loadingDetalle ? 'Cargando ficha...' : 'Selecciona una agencia para ver su ficha'}
+        {loadingDetalle ? (
+          <div className="grid gap-5 xl:col-span-2 xl:grid-cols-[minmax(0,1fr)_310px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="flex flex-col gap-5">
+              <div className="skeleton h-56 w-full rounded-2xl" />
+              <div className="skeleton h-64 w-full rounded-2xl" />
+            </div>
+            <div className="flex flex-col gap-5">
+              <div className="skeleton h-48 w-full rounded-2xl" />
+              <div className="skeleton h-56 w-full rounded-2xl" />
+            </div>
+          </div>
+        ) : !agencia ? (
+          <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-12 text-center shadow-sm xl:col-span-2">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand">
+              <IconBuilding />
+            </span>
+            <div>
+              <p className="text-base font-semibold text-gray-900">Selecciona una agencia</p>
+              <p className="mt-1 max-w-sm text-[13px] text-gray-500">
+                Elige una agencia de la lista para ver su ficha comercial completa: contacto, historial y
+                compras acumuladas.
+              </p>
+            </div>
           </div>
         ) : (
           <>
-            <div className="flex flex-col gap-5">
-              <div className="rounded-xl bg-white p-5 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-100 text-base font-semibold text-blue-700">
-                    {(agencia.contactoNombre || agencia.razonSocial).slice(0, 2).toUpperCase()}
-                  </div>
-                  <div>
-                    <p className="text-base font-semibold text-gray-900">
-                      {agencia.contactoNombre || agencia.razonSocial}
-                    </p>
-                    {agencia.contactoEmail && (
-                      <a
-                        href={`mailto:${agencia.contactoEmail}`}
-                        className="flex items-center gap-1.5 text-sm text-brand hover:underline"
-                      >
-                        <IconMail /> {agencia.contactoEmail}
-                      </a>
-                    )}
-                    {agencia.contactoTelefono && (
-                      <p className="flex items-center gap-1.5 text-sm text-gray-500">
-                        <IconPhone /> {agencia.contactoTelefono}
-                      </p>
-                    )}
-                  </div>
+            <div className="flex min-w-0 flex-col gap-5">
+              {/* Tarjeta principal */}
+              <div className="overflow-hidden rounded-2xl border border-gray-200/70 bg-white shadow-sm">
+                <div className="relative h-24 overflow-hidden bg-gradient-to-r from-brand via-blue-700 to-sky-500">
+                  <span className="absolute -right-8 -top-12 h-40 w-40 rounded-full bg-white/10" />
+                  <span className="absolute -bottom-14 right-20 h-32 w-32 rounded-full bg-white/10" />
+                  <span className="absolute -top-10 left-1/3 h-28 w-28 rounded-full bg-white/5" />
+                  <span className="absolute bottom-3 left-5 inline-flex items-center gap-1.5 text-[10.5px] font-medium tracking-wide text-white/80 uppercase">
+                    <IconBuilding className="h-3.5 w-3.5" />
+                    Ficha de agencia
+                  </span>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-4 border-t border-gray-100 pt-4 text-sm">
-                  <DatoFicha label="RUC" valor={agencia.ruc} />
-                  <DatoFicha label="Ciudad" valor={agencia.ciudad || '-'} />
-                  <DatoFicha label="Fecha de registro" valor={formatDate(agencia.fechaCreacion)} />
-                  <DatoFicha label="Ejecutivo asignado" valor={agencia.ejecutivoAsignado || '-'} />
+                <div className="px-5 pb-5">
+                  <div className="-mt-9 flex items-end gap-3.5">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white text-base font-semibold text-blue-900 shadow-md ring-1 ring-gray-200/70">
+                      {logo ? (
+                        <img src={logo} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        nombreVisible.slice(0, 2).toUpperCase()
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 pb-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="truncate text-lg font-semibold text-gray-900">{nombreVisible}</h2>
+                        {agencia.esPrioritaria && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                            <IconStar className="h-3 w-3" />
+                            Prioritaria
+                          </span>
+                        )}
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            agencia.activo
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-gray-100 text-gray-500'
+                          }`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                          {agencia.activo ? 'Activa' : 'Inactiva'}
+                        </span>
+                        {agencia.categoria && (
+                          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-blue-600/10 ring-inset">
+                            {agencia.categoria}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-[12.5px] text-gray-500">{agencia.razonSocial}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    {agencia.contactoEmail ? (
+                      <a
+                        href={`mailto:${agencia.contactoEmail}`}
+                        className="inline-flex max-w-full cursor-pointer items-center gap-1.5 overflow-hidden rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11.5px] text-gray-600 transition-colors hover:border-brand/30 hover:text-brand"
+                      >
+                        <IconMail className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{agencia.contactoEmail}</span>
+                      </a>
+                    ) : null}
+                    {agencia.contactoTelefono ? (
+                      <a
+                        href={`tel:${agencia.contactoTelefono}`}
+                        className="inline-flex max-w-full cursor-pointer items-center gap-1.5 overflow-hidden rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11.5px] text-gray-600 transition-colors hover:border-brand/30 hover:text-brand"
+                      >
+                        <IconPhone className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{agencia.contactoTelefono}</span>
+                      </a>
+                    ) : null}
+                    {agencia.contactoNombre && (
+                      <span className="inline-flex max-w-full items-center gap-1.5 overflow-hidden rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11.5px] text-gray-600">
+                        <IconUsers className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{agencia.contactoNombre}</span>
+                      </span>
+                    )}
+                    {!agencia.contactoEmail && !agencia.contactoTelefono && !agencia.contactoNombre && (
+                      <span className="text-[11.5px] text-gray-400">Sin datos de contacto registrados</span>
+                    )}
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-2.5">
+                    <DatoFicha Icon={IconInfo} label="RUC" valor={agencia.ruc} />
+                    <DatoFicha Icon={IconBuilding} label="Ciudad" valor={agencia.ciudad || '-'} />
+                    <DatoFicha
+                      Icon={IconCalendar}
+                      label="Fecha de registro"
+                      valor={formatDate(agencia.fechaCreacion)}
+                    />
+                    <DatoFicha
+                      Icon={IconUsers}
+                      label="Ejecutivo asignado"
+                      valor={agencia.ejecutivoAsignado || '-'}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="rounded-xl bg-white p-5 shadow-sm">
-                <h3 className="mb-4 text-base font-semibold text-gray-900">Historial comercial</h3>
-                {historial.length === 0 ? (
-                  <p className="text-sm text-gray-400">Sin cotizaciones ni ventas registradas todavía</p>
-                ) : (
-                  <ol className="relative flex flex-col gap-5 border-l-2 border-gray-100 pl-4">
-                    {historial.map((h, i) => (
-                      <li key={`${h.tipo}-${h.numero}-${i}`} className="relative">
-                        <span
-                          className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ${
-                            h.tipo === 'VENTA' ? 'bg-emerald-500' : 'bg-blue-600'
-                          }`}
-                        />
-                        <p className="text-xs text-gray-400">{formatDate(h.fecha)}</p>
-                        <p className="text-sm font-medium text-gray-900">
-                          {h.tipo === 'VENTA' ? 'Venta cerrada' : `Cotización ${h.numero}`}
-                        </p>
-                        <p className="text-sm text-gray-500">{h.titulo}</p>
-                      </li>
-                    ))}
-                  </ol>
-                )}
+              {/* Historial comercial */}
+              <div className="rounded-2xl border border-gray-200/70 bg-white shadow-sm">
+                <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-5 py-3.5">
+                  <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
+                    <IconBriefcase className="h-4 w-4 text-brand" />
+                    Historial comercial
+                  </h3>
+                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">
+                    {historial.length} {historial.length === 1 ? 'movimiento' : 'movimientos'}
+                  </span>
+                </div>
+
+                <div className="p-4">
+                  {historial.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50/60 px-4 py-8 text-center">
+                      <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white text-gray-400 ring-1 ring-gray-200">
+                        <IconBriefcase className="h-4 w-4" />
+                      </span>
+                      <p className="mt-2 text-[12.5px] font-medium text-gray-600">
+                        Sin movimientos comerciales
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] text-gray-400">
+                        Aquí aparecerán las cotizaciones y ventas cerradas de esta agencia.
+                      </p>
+                    </div>
+                  ) : (
+                    <ol className="flex flex-col gap-2">
+                      {historial.map((h, i) => {
+                        const esVenta = h.tipo === 'VENTA'
+                        return (
+                          <li
+                            key={`${h.tipo}-${h.numero}-${i}`}
+                            className="flex items-start gap-3 rounded-xl border border-gray-100 bg-white p-3 transition-colors hover:border-gray-200 hover:bg-gray-50/60"
+                          >
+                            <span
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                                esVenta
+                                  ? 'bg-emerald-100 text-emerald-600'
+                                  : 'bg-blue-100 text-blue-600'
+                              }`}
+                            >
+                              {esVenta ? (
+                                <IconCheckCircle className="h-4 w-4" />
+                              ) : (
+                                <IconHandshake className="h-4 w-4" />
+                              )}
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-[13px] font-semibold text-gray-900">
+                                  {esVenta ? 'Venta cerrada' : `Cotización ${h.numero}`}
+                                </p>
+                                <ChipEstado estado={h.estado} />
+                                <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-gray-400">
+                                  <IconCalendar className="h-3 w-3" />
+                                  {formatDate(h.fecha)}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 truncate text-[12.5px] text-gray-500" title={h.titulo}>
+                                {h.titulo}
+                              </p>
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                  )}
+                </div>
               </div>
             </div>
 
             <div className="flex flex-col gap-5">
-              <div className="rounded-xl bg-white p-5 shadow-sm">
-                <h3 className="mb-4 text-base font-semibold text-gray-900">Resumen comercial</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <StatFicha label="Compras acumuladas" valor={formatMoneda(resumen?.comprasAcumuladas ?? 0)} />
-                  <StatFicha label="Cotizaciones" valor={String(resumen?.cotizaciones ?? 0)} />
-                  <StatFicha label="Ventas Cerradas" valor={String(resumen?.ventasCerradas ?? 0)} />
-                  <StatFicha
+              {/* Resumen comercial */}
+              <div className="rounded-2xl border border-gray-200/70 bg-white p-4 shadow-sm">
+                <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
+                  <IconMoney className="h-4 w-4 text-brand" />
+                  Resumen comercial
+                </h3>
+
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  <Estadistica
+                    Icon={IconMoney}
+                    label="Compras acumuladas"
+                    valor={formatMoneda(resumen?.comprasAcumuladas ?? 0)}
+                    color="bg-emerald-100 text-emerald-600"
+                  />
+                  <Estadistica
+                    Icon={IconHandshake}
+                    label="Cotizaciones"
+                    valor={String(resumen?.cotizaciones ?? 0)}
+                    color="bg-blue-100 text-blue-600"
+                  />
+                  <Estadistica
+                    Icon={IconBriefcase}
+                    label="Ventas cerradas"
+                    valor={String(resumen?.ventasCerradas ?? 0)}
+                    color="bg-indigo-100 text-indigo-600"
+                  />
+                  <Estadistica
+                    Icon={IconCalendar}
                     label="Última compra"
                     valor={resumen?.ultimaCompra ? formatDate(resumen.ultimaCompra) : '-'}
+                    color="bg-amber-100 text-amber-600"
                   />
                 </div>
               </div>
 
-              <div className="rounded-xl bg-white p-5 shadow-sm">
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-gray-900">Notas de seguimiento</h3>
+              {/* Notas de seguimiento */}
+              <div className="rounded-2xl border border-gray-200/70 bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
+                    <IconInfo className="h-4 w-4 text-brand" />
+                    Notas de seguimiento
+                  </h3>
                   <button
                     type="button"
                     disabled
                     title="Se registran desde el módulo de Seguimiento Comercial"
-                    className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-400"
+                    className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-[11px] font-medium text-gray-400"
                   >
-                    <IconPlus /> Agregar Nota
+                    <IconPlus className="h-3.5 w-3.5" />
+                    Agregar
                   </button>
                 </div>
+
                 {notas.length === 0 ? (
-                  <p className="text-sm text-gray-400">
-                    Sin notas registradas. Las llamadas, correos y reuniones se registran desde Seguimiento
-                    Comercial.
-                  </p>
+                  <div className="mt-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/60 px-4 py-6 text-center">
+                    <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-white text-gray-400 ring-1 ring-gray-200">
+                      <IconInfo className="h-4 w-4" />
+                    </span>
+                    <p className="mt-2 text-[12.5px] font-medium text-gray-600">Sin notas registradas</p>
+                    <p className="mt-0.5 text-[11.5px] text-gray-400">
+                      Las llamadas, correos y reuniones se registran desde Seguimiento Comercial.
+                    </p>
+                  </div>
                 ) : (
-                  <div className="flex flex-col gap-2">
+                  <div className="mt-3 flex flex-col gap-2">
                     {notas.map((n) => (
-                      <div key={n.id} className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2.5">
-                        <p className="text-sm text-gray-700">
-                          <span className="font-medium capitalize">{n.tipo.toLowerCase()}</span>
-                          {n.notas ? ` - ${n.notas}` : ''}
+                      <div
+                        key={n.id}
+                        className="rounded-xl border border-gray-100 bg-gray-50/70 p-3 transition-colors hover:border-gray-200"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold tracking-wide text-brand uppercase ring-1 ring-gray-200">
+                            {n.tipo.toLowerCase()}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[10.5px] text-gray-400">
+                            <IconClock className="h-3 w-3" />
+                            {formatDate(n.fecha)}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-[12.5px] leading-relaxed text-gray-700">
+                          {n.notas || 'Sin detalle adicional'}
                         </p>
-                        <p className="mt-1 text-xs text-gray-400">{formatDate(n.fecha)}</p>
+                        {n.usuario && (
+                          <p className="mt-1 text-[10.5px] text-gray-400">Registrada por {n.usuario}</p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -295,20 +568,78 @@ export default function AgenciaFichaPage() {
   )
 }
 
-function DatoFicha({ label, valor }: { label: string; valor: string }) {
+function DatoFicha({
+  Icon,
+  label,
+  valor,
+}: {
+  Icon: typeof IconBuilding
+  label: string
+  valor: string
+}) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-xs text-gray-400">{label}</span>
-      <span className="font-medium text-gray-800">{valor}</span>
+    <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+      <div className="flex items-center gap-1.5 text-gray-400">
+        <Icon className="h-3.5 w-3.5" />
+        <span className="text-[10px] font-semibold tracking-wider uppercase">{label}</span>
+      </div>
+      <p className="mt-1.5 truncate text-[12.5px] font-semibold text-gray-800" title={valor}>
+        {valor}
+      </p>
     </div>
   )
 }
 
-function StatFicha({ label, valor }: { label: string; valor: string }) {
+function Estadistica({
+  Icon,
+  label,
+  valor,
+  color,
+}: {
+  Icon: typeof IconBuilding
+  label: string
+  valor: string
+  color: string
+}) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-lg font-bold text-gray-900">{valor}</span>
-      <span className="text-xs text-gray-400">{label}</span>
+    <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+      <div className="flex items-center gap-1.5">
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${color}`}>
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <span className="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">{label}</span>
+      </div>
+      <p className="mt-2 text-[14px] leading-tight font-bold break-words text-gray-900">{valor}</p>
     </div>
+  )
+}
+
+const ESTADOS_CHIP: Record<string, string> = {
+  PENDIENTE: 'bg-amber-50 text-amber-700 ring-amber-600/15',
+  PENDIENTE_PAGO: 'bg-amber-50 text-amber-700 ring-amber-600/15',
+  ENVIADA: 'bg-blue-50 text-blue-700 ring-blue-600/15',
+  CONFIRMADA: 'bg-blue-50 text-blue-700 ring-blue-600/15',
+  PAGADA: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
+  ACEPTADA: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
+  CULMINADA: 'bg-teal-50 text-teal-700 ring-teal-600/15',
+  ANULADA: 'bg-red-50 text-red-700 ring-red-600/15',
+  RECHAZADA: 'bg-red-50 text-red-700 ring-red-600/15',
+  VENCIDA: 'bg-gray-100 text-gray-600 ring-gray-400/15',
+}
+
+function etiquetaEstado(estado: string) {
+  const limpio = estado.split('_').join(' ').toLowerCase()
+  return limpio.charAt(0).toUpperCase() + limpio.slice(1)
+}
+
+function ChipEstado({ estado }: { estado: string }) {
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold tracking-wide uppercase ring-1 ring-inset ${
+        ESTADOS_CHIP[estado] ?? 'bg-gray-100 text-gray-600 ring-gray-400/15'
+      }`}
+    >
+      {etiquetaEstado(estado)}
+    </span>
   )
 }

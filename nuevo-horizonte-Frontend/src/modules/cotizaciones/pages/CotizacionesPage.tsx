@@ -33,6 +33,12 @@ import EstadoBadge from '../components/EstadoBadge'
 import CotizacionFormModal from '../components/CotizacionFormModal'
 import CotizacionDetailModal from '../components/CotizacionDetailModal'
 import {
+  cambioDelDetalle,
+  useAbrirDestacado,
+  useDesplazarAFila,
+  useDestacarCambio,
+} from '@/modules/notificaciones/hooks/useDestacarCambio'
+import {
   IconCalendar,
   IconCheckCircle,
   IconChevronLeft,
@@ -75,6 +81,11 @@ export default function CotizacionesPage() {
   const [refreshKey, setRefreshKey] = useState(0)
   const puedeCrear = canCreateModule('cotizaciones')
   const puedeEditar = canUpdateModule('cotizaciones')
+
+  // Notificación → abrir la vista previa (ojo) de la cotización exacta.
+  const { contexto: contextoCambio, claseFila } = useDestacarCambio()
+  useAbrirDestacado(contextoCambio.id, setDetalleId)
+  useDesplazarAFila(contextoCambio.id, Boolean(data))
 
   const toast = useToastStore((s) => s.show)
 
@@ -342,7 +353,7 @@ export default function CotizacionesPage() {
 
       <div className="overflow-hidden rounded-xl bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="tabla-datos tabla-zebra tabla-filas w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-gray-500">
                 <th className="px-4 py-3 font-semibold">Código</th>
@@ -358,7 +369,11 @@ export default function CotizacionesPage() {
             <tbody>
               {!loading &&
                 data?.content.map((c) => (
-                  <tr key={c.id} className="border-t border-gray-100 hover:bg-gray-50/60">
+                  <tr
+                    key={c.id}
+                    data-notif-id={c.id}
+                    className={`border-t border-gray-100 hover:bg-gray-50/60 ${claseFila(c.id)}`}
+                  >
                     <td className="px-4 py-3 font-medium text-gray-900">{c.numero}</td>
                     <td className="px-4 py-3 text-gray-700">{c.agencia}</td>
                     <td className="px-4 py-3 text-gray-700">{c.destino || '-'}</td>
@@ -542,6 +557,7 @@ export default function CotizacionesPage() {
           onClose={() => setDetalleId(null)}
           onEstadoCambiado={refrescarDespuesDeCambio}
           puedeEditar={puedeEditar}
+          cambio={cambioDelDetalle(contextoCambio, detalleId)}
         />
       )}
     </section>

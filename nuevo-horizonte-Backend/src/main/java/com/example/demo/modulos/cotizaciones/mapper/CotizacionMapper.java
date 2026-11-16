@@ -34,16 +34,56 @@ public final class CotizacionMapper {
 	public static CotizacionDetalleDTO toDetalleDTO(CotizacionDetalle detalle) {
 		BigDecimal monto = detalle.getPrecioUnitario()
 				.multiply(BigDecimal.valueOf(detalle.getCantidadPax()));
+		if (detalle.getTarifa() == null) {
+			return new CotizacionDetalleDTO(
+					detalle.getId(),
+					null,
+					detalle.getPaquete() != null ? detalle.getPaquete().getId() : null,
+					nombreProducto(detalle),
+					nombreDestino(detalle),
+					"",
+					detalle.getPrecioUnitario(),
+					detalle.getCantidadPax(),
+					monto,
+					detalle.getPaquete() != null ? detalle.getPaquete().getMoneda() : "PEN",
+					detalle.getPrecioUnitario(),
+					null,
+					null,
+					null);
+		}
 		return new CotizacionDetalleDTO(
 				detalle.getId(),
 				detalle.getTarifa().getId(),
+				null,
 				detalle.getTarifa().getServicio().getNombre(),
 				detalle.getTarifa().getDestino().getNombre(),
 				ProveedorMapper.nombre(detalle.getTarifa().getProveedor()),
 				detalle.getPrecioUnitario(),
 				detalle.getCantidadPax(),
 				monto,
-				detalle.getTarifa().getMoneda());
+				detalle.getTarifa().getMoneda(),
+				detalle.getTarifa().getPrecio(),
+				detalle.getIdPromocion(),
+				null,
+				null);
+	}
+
+	/** Nombre del producto de una linea, sea tarifa o paquete. */
+	private static String nombreProducto(CotizacionDetalle detalle) {
+		if (detalle.getTarifa() != null) {
+			return detalle.getTarifa().getServicio().getNombre();
+		}
+		return detalle.getPaquete() != null ? detalle.getPaquete().getNombre() : "Producto eliminado";
+	}
+
+	/** Destino de una linea, sea tarifa o paquete. */
+	private static String nombreDestino(CotizacionDetalle detalle) {
+		if (detalle.getTarifa() != null) {
+			return detalle.getTarifa().getDestino().getNombre();
+		}
+		return detalle.getPaquete() != null && detalle.getPaquete().getDestino() != null
+				? detalle.getPaquete().getDestino().getNombre()
+				: "";
 	}
 
 	/**
@@ -56,9 +96,9 @@ public final class CotizacionMapper {
 		BigDecimal costoBase = BigDecimal.ZERO;
 
 		for (CotizacionDetalle detalle : lineas) {
-			productos.add(detalle.getTarifa().getServicio().getNombre());
+			productos.add(nombreProducto(detalle));
 			if (destino.isBlank()) {
-				destino = detalle.getTarifa().getDestino().getNombre();
+				destino = nombreDestino(detalle);
 			}
 			costoBase = costoBase.add(
 					detalle.getPrecioUnitario().multiply(BigDecimal.valueOf(detalle.getCantidadPax())));
@@ -94,10 +134,10 @@ public final class CotizacionMapper {
 
 		Set<String> productos = new LinkedHashSet<>();
 		cotizacion.getDetalles()
-				.forEach(d -> productos.add(d.getTarifa().getServicio().getNombre()));
+				.forEach(d -> productos.add(nombreProducto(d)));
 		String destino = cotizacion.getDetalles().isEmpty()
 				? ""
-				: cotizacion.getDetalles().get(0).getTarifa().getDestino().getNombre();
+				: nombreDestino(cotizacion.getDetalles().get(0));
 
 		List<CotizacionHistorialDTO> historial = cotizacion.getHistorial().stream()
 				.map(CotizacionMapper::toHistorialDTO)

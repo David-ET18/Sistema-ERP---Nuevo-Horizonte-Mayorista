@@ -4,6 +4,7 @@ import com.example.demo.exception.BusinessException;
 import com.example.demo.exception.NotFoundException;
 import com.example.demo.modulos.catalogo.entity.Servicio;
 import com.example.demo.modulos.catalogo.repository.ServicioRepository;
+import com.example.demo.modulos.cotizaciones.repository.CotizacionDetalleRepository;
 import com.example.demo.modulos.notificaciones.service.NotificacionService;
 import com.example.demo.modulos.promociones.dto.ImagenPromocionDTO;
 import com.example.demo.modulos.promociones.dto.KpiPromocionesDTO;
@@ -14,6 +15,7 @@ import com.example.demo.modulos.promociones.entity.Promocion;
 import com.example.demo.modulos.promociones.mapper.PromocionMapper;
 import com.example.demo.modulos.promociones.repository.PromocionRepository;
 import com.example.demo.modulos.tarifas.repository.TarifaRepository;
+import com.example.demo.util.Cambios;
 import com.example.demo.util.Textos;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,8 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,15 +48,18 @@ public class PromocionService {
 	private final PromocionRepository promocionRepository;
 	private final ServicioRepository servicioRepository;
 	private final TarifaRepository tarifaRepository;
+	private final CotizacionDetalleRepository cotizacionDetalleRepository;
 	private final NotificacionService notificacionService;
 
 	public PromocionService(PromocionRepository promocionRepository,
 			ServicioRepository servicioRepository,
 			TarifaRepository tarifaRepository,
+			CotizacionDetalleRepository cotizacionDetalleRepository,
 			NotificacionService notificacionService) {
 		this.promocionRepository = promocionRepository;
 		this.servicioRepository = servicioRepository;
 		this.tarifaRepository = tarifaRepository;
+		this.cotizacionDetalleRepository = cotizacionDetalleRepository;
 		this.notificacionService = notificacionService;
 	}
 
@@ -99,6 +106,66 @@ public class PromocionService {
 		return PromocionMapper.toDTO(obtener(id));
 	}
 
+	/**
+	 * Promociones activas y vigentes a la fecha (hoy si es null), resueltas por
+	 * servicio con una promocion general opcional. Es la fuente unica que usan
+	 * tarifas, cotizaciones y ventas para aplicar el descuento: asi el precio
+	 * que se muestra y el que se guarda siempre coinciden.
+	 */
+	public PromocionesVigentes vigentes(LocalDate fecha) {
+		LocalDate referencia = fecha != null ? fecha : LocalDate.now();
+		Map<Long, Promocion> porServicio = new HashMap<>();
+		Promocion general = null;
+		for (Promocion promocion : promocionRepository.findVigentes(referencia)) {
+			Long servicioId = promocion.getServicio() != null ? promocion.getServicio().getId() : null;
+			if (servicioId == null) {
+				general = mejor(general, promocion);
+			} else {
+				porServicio.merge(servicioId, promocion, PromocionService::mejor);
+			}
+		}
+		return new PromocionesVigentes(porServicio, general);
+	}
+
+	/** Resuelve por id las promociones ya aplicadas a una cotizacion/venta. */
+	public Map<Long, Promocion> porIds(Collection<Long> ids) {
+		if (ids == null || ids.isEmpty()) {
+			return Map.of();
+		}
+		return promocionRepository.findAllById(ids).stream()
+				.collect(Collectors.toMap(Promocion::getId, promocion -> promocion, (a, b) -> a));
+	}
+
+	private static Promocion mejor(Promocion a, Promocion b) {
+		if (a == null) {
+			return b;
+		}
+		if (b == null) {
+			return a;
+		}
+		BigDecimal descuentoA = a.getDescuentoPorcentaje() != null ? a.getDescuentoPorcentaje() : BigDecimal.ZERO;
+		BigDecimal descuentoB = b.getDescuentoPorcentaje() != null ? b.getDescuentoPorcentaje() : BigDecimal.ZERO;
+		return descuentoA.compareTo(descuentoB) >= 0 ? a : b;
+	}
+
+	/**
+	 * Promociones aplicables: la mejor promocion por servicio y la mejor
+	 * promocion general (sin servicio), que sirve como respaldo.
+	 */
+	public record PromocionesVigentes(Map<Long, Promocion> porServicio, Promocion general) {
+
+		public Promocion para(Long servicioId) {
+			Promocion especifica = servicioId == null ? null : porServicio.get(servicioId);
+			if (especifica == null) {
+				return general;
+			}
+			if (general == null) {
+				return especifica;
+			}
+			return mejor(especifica, general);
+		}
+	}
+
 	@Transactional
 	public PromocionDTO crear(PromocionRequest request, MultipartFile imagen) {
 		validarFechas(request);
@@ -111,8 +178,9 @@ public class PromocionService {
 		aplicarImagen(promocion, imagen, request.getQuitarImagen());
 
 		Promocion guardada = promocionRepository.save(promocion);
-		notificar(guardada, "Nueva promoción: ",
-				guardada.isActiva() ? "Nueva promoción disponible" : "Nueva promoción registrada (inactiva)");
+		notificar(guardada, "CREADO", "Nueva promoción: ",
+				guardada.isActiva() ? "Nueva promoción disponible" : "Nueva promoción registrada (inactiva)",
+				detalleAlta(guardada));
 		return PromocionMapper.toDTO(guardada);
 	}
 
@@ -122,16 +190,36 @@ public class PromocionService {
 		Promocion promocion = obtener(id);
 		boolean estabaActiva = promocion.isActiva();
 
+		// Valores previos para mostrar el antes/después en la vista previa.
+		String nombreAnterior = promocion.getNombre();
+		String servicioAnterior = nombreServicio(promocion);
+		String descuentoAnterior = descuentoTexto(promocion.getDescuentoPorcentaje());
+		String precioOriginalAnterior = Cambios.precio("", promocion.getPrecioOriginal());
+		String precioPromocionalAnterior = Cambios.precio("", promocion.getPrecioPromocional());
+		String vigenciaAnterior = vigenciaTexto(promocion);
+		boolean destacadaAnterior = promocion.isDestacada();
+
 		PromocionMapper.aplicar(promocion, request, resolverServicio(request.getServicioId()));
 		aplicarPrecioOriginalDesdeTarifa(promocion);
 		calcularPrecioPromocional(promocion);
 		aplicarImagen(promocion, imagen, request.getQuitarImagen());
 		Promocion guardada = promocionRepository.save(promocion);
 
+		String detalle = new Cambios()
+				.add("Nombre", nombreAnterior, guardada.getNombre())
+				.add("Servicio", servicioAnterior, nombreServicio(guardada))
+				.add("Descuento", descuentoAnterior, descuentoTexto(guardada.getDescuentoPorcentaje()))
+				.add("Precio original", precioOriginalAnterior, Cambios.precio("", guardada.getPrecioOriginal()))
+				.add("Precio promocional", precioPromocionalAnterior, Cambios.precio("", guardada.getPrecioPromocional()))
+				.add("Vigencia", vigenciaAnterior, vigenciaTexto(guardada))
+				.add("Destacada", destacadaAnterior, guardada.isDestacada())
+				.toString();
+
 		if (!estabaActiva && guardada.isActiva()) {
-			notificar(guardada, "Promoción activada: ", "Promoción reactivada");
+			notificar(guardada, "POSITIVO", "Promoción activada: ", "Promoción reactivada", detalle);
 		} else {
-			notificar(guardada, "Promoción actualizada: ", "Promoción actualizada");
+			notificar(guardada, "ACTUALIZADO", "Promoción actualizada: ", "Promoción actualizada",
+					detalle.isBlank() ? "No se detectaron cambios visibles." : detalle);
 		}
 		return PromocionMapper.toDTO(guardada);
 	}
@@ -144,7 +232,8 @@ public class PromocionService {
 		promocion.setFechaActualizacion(LocalDateTime.now());
 		Promocion guardada = promocionRepository.save(promocion);
 		if (!estabaActiva) {
-			notificar(guardada, "Promoción activada: ", "Promoción reactivada");
+			notificar(guardada, "POSITIVO", "Promoción activada: ", "Promoción reactivada",
+					"Estado: Activa (antes Inactiva)");
 		}
 		return PromocionMapper.toDTO(guardada);
 	}
@@ -155,7 +244,8 @@ public class PromocionService {
 		promocion.setActiva(false);
 		promocion.setFechaActualizacion(LocalDateTime.now());
 		Promocion guardada = promocionRepository.save(promocion);
-		notificar(guardada, "Promoción desactivada: ", "Promoción desactivada");
+		notificar(guardada, "NEGATIVO", "Promoción desactivada: ", "Promoción desactivada",
+				"Estado: Inactiva (antes Activa)");
 		return PromocionMapper.toDTO(guardada);
 	}
 
@@ -164,11 +254,23 @@ public class PromocionService {
 		Promocion promocion = obtener(id);
 		String nombre = promocion.getNombre();
 		String detalle = detallePromocion(promocion);
+		// Una promocion ya aplicada a una cotizacion no se borra: se desactiva
+		// para conservar el descuento con el que se cotizo (igual que tarifas,
+		// paquetes y proveedores). Si no, la cotizacion perderia su promocion.
+		if (cotizacionDetalleRepository.existsByIdPromocion(id)) {
+			promocion.setActiva(false);
+			promocion.setFechaActualizacion(LocalDateTime.now());
+			promocionRepository.save(promocion);
+			notificar(promocion, "NEGATIVO", "Promoción desactivada: ",
+					"Desactivada porque ya está aplicada en cotizaciones", detalle);
+			return;
+		}
 		promocionRepository.delete(promocion);
 		notificacionService.crearParaUsuariosActivos(
 				"Promoción eliminada: " + nombre,
 				"Se eliminó la promoción " + nombre + ".",
-				NotificacionService.TIPO_PROMOCION, "/promociones",
+				NotificacionService.TIPO_PROMOCION,
+				"/promociones?destacar=" + id + "&accion=ELIMINADO",
 				notificacionService.actorActual(), detalle);
 	}
 
@@ -249,10 +351,7 @@ public class PromocionService {
 			promocion.setPrecioPromocional(null);
 			return;
 		}
-		BigDecimal factor = BigDecimal.valueOf(100).subtract(promocion.getDescuentoPorcentaje());
-		promocion.setPrecioPromocional(promocion.getPrecioOriginal()
-				.multiply(factor)
-				.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP));
+		promocion.setPrecioPromocional(promocion.precioConDescuento(promocion.getPrecioOriginal()));
 	}
 
 	private void aplicarImagen(Promocion promocion, MultipartFile imagen, Boolean quitarImagen) {
@@ -321,7 +420,12 @@ public class PromocionService {
 		return null;
 	}
 
-	private void notificar(Promocion promocion, String prefijoTitulo, String contexto) {
+	private void notificar(Promocion promocion, String accion, String prefijoTitulo, String contexto) {
+		notificar(promocion, accion, prefijoTitulo, contexto, null);
+	}
+
+	private void notificar(Promocion promocion, String accion, String prefijoTitulo, String contexto,
+			String detalleCambio) {
 		String titulo = prefijoTitulo + promocion.getNombre();
 		StringBuilder mensaje = new StringBuilder(contexto).append(": ");
 		if (promocion.getDescuentoPorcentaje() != null) {
@@ -336,13 +440,47 @@ public class PromocionService {
 		if (promocion.getFechaFin() != null) {
 			mensaje.append(". Válida hasta el ").append(promocion.getFechaFin().format(FECHA_CORTA));
 		}
+		String detalle = detalleCambio != null && !detalleCambio.isBlank()
+				? detalleCambio
+				: detallePromocion(promocion);
 		notificacionService.crearParaUsuariosActivos(
 				titulo,
 				recortar(mensaje.toString(), 500),
 				NotificacionService.TIPO_PROMOCION,
-				"/promociones",
+				"/promociones?destacar=" + promocion.getId() + "&accion=" + accion,
 				notificacionService.actorActual(),
-				detallePromocion(promocion));
+				detalle);
+	}
+
+	/** Detalle de un alta: todos los campos con su valor actual. */
+	private String detalleAlta(Promocion promocion) {
+		return new Cambios()
+				.addForzado("Servicio", null, nombreServicio(promocion))
+				.addForzado("Descuento", null, descuentoTexto(promocion.getDescuentoPorcentaje()))
+				.addForzado("Precio original", null, Cambios.precio("", promocion.getPrecioOriginal()))
+				.addForzado("Precio promocional", null, Cambios.precio("", promocion.getPrecioPromocional()))
+				.addForzado("Vigencia", null, vigenciaTexto(promocion))
+				.addForzado("Estado", null, promocion.isActiva() ? "Activa" : "Inactiva")
+				.addForzado("Destacada", null, promocion.isDestacada())
+				.toString();
+	}
+
+	private String nombreServicio(Promocion promocion) {
+		return promocion.getServicio() != null ? promocion.getServicio().getNombre() : "Promoción general";
+	}
+
+	private String descuentoTexto(BigDecimal descuento) {
+		return descuento != null ? "-" + descuento.stripTrailingZeros().toPlainString() + "%" : "Sin descuento";
+	}
+
+	private String vigenciaTexto(Promocion promocion) {
+		String inicio = promocion.getFechaInicio() != null
+				? promocion.getFechaInicio().format(FECHA_CORTA)
+				: "Sin inicio";
+		String fin = promocion.getFechaFin() != null
+				? promocion.getFechaFin().format(FECHA_CORTA)
+				: "Sin límite";
+		return inicio + " → " + fin;
 	}
 
 	/** Texto ampliado que ve el usuario al abrir el detalle de la notificacion. */

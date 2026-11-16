@@ -72,6 +72,9 @@ export interface Producto {
   id: number
   nombre: string
   destino: string | null
+  /** Precio "desde" efectivo del paquete (manual o menor de sus opciones). */
+  precioDesde: number | null
+  moneda: string | null
 }
 
 export interface Tarifa {
@@ -84,11 +87,18 @@ export interface Tarifa {
   moneda: string
   fechaDesde: string
   fechaHasta: string
+  /** Promoción vigente aplicable al servicio, resuelta por el backend. */
+  promocionId: number | null
+  promocionNombre: string | null
+  descuentoPorcentaje: number | null
+  /** Precio con el descuento ya aplicado: es el que se usa al vender. */
+  precioFinal: number
 }
 
 export interface CotizacionVenta {
   id: number
   numero: string
+  agenciaId: number
   agencia: string
   montoEstimado: number
 }

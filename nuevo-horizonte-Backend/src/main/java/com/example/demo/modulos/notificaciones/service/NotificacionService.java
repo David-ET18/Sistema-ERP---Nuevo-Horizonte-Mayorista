@@ -1,6 +1,7 @@
 package com.example.demo.modulos.notificaciones.service;
 
 import com.example.demo.exception.NotFoundException;
+import com.example.demo.modulos.ModuloCatalogo;
 import com.example.demo.modulos.gestionUsuariosRolesPermisos.entity.Usuario;
 import com.example.demo.modulos.gestionUsuariosRolesPermisos.repository.UsuarioRepository;
 import com.example.demo.modulos.notificaciones.dto.KpiNotificacionesDTO;
@@ -36,6 +37,11 @@ public class NotificacionService {
 	public static final String TIPO_PAQUETE = "PAQUETE";
 	public static final String TIPO_CATALOGO = "CATALOGO";
 	public static final String TIPO_MARKETING = "MARKETING";
+	public static final String TIPO_USUARIO = "USUARIO";
+	public static final String TIPO_ROL = "ROL";
+
+	/** Rol de administración sembrado por DataInitializer. */
+	private static final String ROL_ADMIN = "Administración";
 
 	private final NotificacionRepository notificacionRepository;
 	private final UsuarioRepository usuarioRepository;
@@ -105,6 +111,33 @@ public class NotificacionService {
 		crearParaUsuarios(usuarioRepository.findByActivoTrue(), titulo, mensaje, tipo, enlace, actorNombre, detalle);
 	}
 
+	/**
+	 * Aviso dirigido exclusivamente a administración (rol «Administración»).
+	 * Si ese rol ya no existe con ese nombre, cae a los usuarios activos con
+	 * permiso sobre la gestión de usuarios y roles.
+	 */
+	@Transactional
+	public void crearParaAdministradores(String titulo, String mensaje, String tipo, String enlace,
+			String actorNombre, String detalle) {
+		crearParaAdministradores(titulo, mensaje, tipo, enlace, actorNombre, detalle, null);
+	}
+
+	@Transactional
+	public void crearParaAdministradores(String titulo, String mensaje, String tipo, String enlace,
+			String actorNombre, String detalle, Long excluirUsuarioId) {
+		List<Usuario> destinatarios = usuarioRepository.findActivosPorRol(ROL_ADMIN);
+		if (destinatarios.isEmpty()) {
+			destinatarios = usuarioRepository
+					.findActivosConPermisoModulo(ModuloCatalogo.GESTION_USUARIOS_ROLES_PERMISOS);
+		}
+		if (excluirUsuarioId != null) {
+			destinatarios = destinatarios.stream()
+					.filter(usuario -> !excluirUsuarioId.equals(usuario.getId()))
+					.toList();
+		}
+		crearParaUsuarios(destinatarios, titulo, mensaje, tipo, enlace, actorNombre, detalle);
+	}
+
 	@Transactional(readOnly = true)
 	public List<NotificacionDTO> listarMias() {
 		Usuario usuario = usuarioActual();
@@ -142,6 +175,15 @@ public class NotificacionService {
 	public void marcarUna(Long id) {
 		Usuario usuario = usuarioActual();
 		int filas = notificacionRepository.marcarUnaLeida(usuario.getId(), id);
+		if (filas == 0) {
+			throw new NotFoundException("Notificación no encontrada con id " + id);
+		}
+	}
+
+	@Transactional
+	public void marcarUnaNoLeida(Long id) {
+		Usuario usuario = usuarioActual();
+		int filas = notificacionRepository.marcarUnaNoLeida(usuario.getId(), id);
 		if (filas == 0) {
 			throw new NotFoundException("Notificación no encontrada con id " + id);
 		}

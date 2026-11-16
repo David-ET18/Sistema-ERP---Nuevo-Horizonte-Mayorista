@@ -13,6 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -199,6 +200,19 @@ public class Promocion {
 
 	public void setImagenTamano(Long imagenTamano) {
 		this.imagenTamano = imagenTamano;
+	}
+
+	/**
+	 * Precio final de un importe con el descuento de esta promocion. Se usa al
+	 * cotizar/vender para no repetir la formula en cada modulo.
+	 */
+	public BigDecimal precioConDescuento(BigDecimal precio) {
+		if (precio == null || descuentoPorcentaje == null) {
+			return precio;
+		}
+		BigDecimal factor = BigDecimal.valueOf(100).subtract(descuentoPorcentaje);
+		return precio.multiply(factor)
+				.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 	}
 
 	public LocalDateTime getFechaCreacion() {

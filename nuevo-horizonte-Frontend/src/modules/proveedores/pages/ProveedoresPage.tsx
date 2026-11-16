@@ -20,6 +20,11 @@ import {
 } from '../services/proveedorService'
 import { extractErrorMessage } from '@/api/http'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import CountUp from '@/components/CountUp'
+import DensityToggle from '@/components/DensityToggle'
+import EmptyState from '@/components/EmptyState'
+import PageHeader from '@/components/PageHeader'
+import { useTableDensity } from '@/hooks/useTableDensity'
 import { useToastStore } from '@/store/toastStore'
 import {
   canCreateModule,
@@ -29,6 +34,12 @@ import {
 import { formatDate } from '@/utils/format'
 import ProveedorFormModal from '../components/ProveedorFormModal'
 import ProveedorDetalleModal from '../components/ProveedorDetalleModal'
+import {
+  cambioDelDetalle,
+  useAbrirDestacado,
+  useDesplazarAFila,
+  useDestacarCambio,
+} from '@/modules/notificaciones/hooks/useDestacarCambio'
 import {
   IconAlertTriangle,
   IconChevronLeft,
@@ -69,6 +80,12 @@ export default function ProveedoresPage() {
   const [detalleId, setDetalleId] = useState<number | null>(null)
   const [aEliminar, setAEliminar] = useState<ProveedorLista | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const { densidad, setDensidad } = useTableDensity()
+
+  // Notificación → abrir la vista previa (ojo) del proveedor exacto.
+  const { contexto: contextoCambio, claseFila } = useDestacarCambio()
+  useAbrirDestacado(contextoCambio.id, setDetalleId)
+  useDesplazarAFila(contextoCambio.id, Boolean(data))
 
   const puedeCrear = canCreateModule(MODULO)
   const puedeEditar = canUpdateModule(MODULO)
@@ -123,22 +140,38 @@ export default function ProveedoresPage() {
   }
 
   async function eliminar(id: number) {
+    // Optimista: se marca como inactivo de inmediato y se revierte si falla.
+    setData((prev) =>
+      prev
+        ? { ...prev, content: prev.content.map((p) => (p.id === id ? { ...p, activo: false } : p)) }
+        : prev,
+    )
+    setKpis((prev) => (prev ? { ...prev, activos: Math.max(0, prev.activos - 1) } : prev))
     try {
       await eliminarProveedor(id)
       recargar(true)
       toast('Proveedor desactivado correctamente', 'success')
     } catch (err) {
+      recargar(false)
       setError(extractErrorMessage(err))
       toast(`No se pudo eliminar: ${extractErrorMessage(err)}`, 'error')
     }
   }
 
   async function reactivar(id: number) {
+    // Optimista: reaparece como activo al instante.
+    setData((prev) =>
+      prev
+        ? { ...prev, content: prev.content.map((p) => (p.id === id ? { ...p, activo: true } : p)) }
+        : prev,
+    )
+    setKpis((prev) => (prev ? { ...prev, activos: prev.activos + 1 } : prev))
     try {
       await activarProveedor(id)
       recargar(true)
       toast('Proveedor reactivado correctamente', 'success')
     } catch (err) {
+      recargar(false)
       setError(extractErrorMessage(err))
       toast(`No se pudo reactivar: ${extractErrorMessage(err)}`, 'error')
     }
@@ -176,19 +209,22 @@ export default function ProveedoresPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <div>
-        <h2 className="text-xl font-semibold text-gray-900">Gestión de Proveedores</h2>
-        <p className="mt-1 text-sm text-gray-500">Administra los operadores y proveedores turísticos</p>
-      </div>
+      <PageHeader
+        title="Gestión de Proveedores"
+        description="Administra los operadores y proveedores turísticos"
+        breadcrumb={[{ label: 'Inicio', to: '/' }, { label: 'Proveedores' }]}
+      />
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {cards.map((card) => (
           <div key={card.etiqueta} className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-sm">
             <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${card.color}`}>
               <card.Icon />
             </div>
             <div>
-              <p className="text-2xl font-bold text-gray-900">{card.valor}</p>
+              <p className="text-2xl font-bold text-gray-900">
+                <CountUp value={card.valor} />
+              </p>
               <p className="text-[13px] text-gray-500">{card.etiqueta}</p>
             </div>
           </div>
@@ -286,8 +322,12 @@ export default function ProveedoresPage() {
       {error && <p className="text-[13px] text-red-700">{error}</p>}
 
       <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="max-h-[calc(100vh-13rem)] overflow-auto">
+          <table
+            className={`tabla-datos tabla-sticky tabla-zebra tabla-filas w-full text-sm ${
+              densidad === 'compacta' ? 'tabla-compacta' : ''
+            }`}
+          >
             <thead>
               <tr className="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-gray-500">
                 <th className="px-4 py-3 font-semibold">Proveedor</th>
@@ -302,7 +342,11 @@ export default function ProveedoresPage() {
             <tbody>
               {!loading &&
                 data?.content.map((p) => (
-                  <tr key={p.id} className="border-t border-gray-100 hover:bg-gray-50/60">
+                  <tr
+                    key={p.id}
+                    data-notif-id={p.id}
+                    className={`animate-fade-up border-t border-gray-100 ${claseFila(p.id)}`}
+                  >
                     <td className="px-4 py-3">
                       <div className="flex flex-col">
                         <span className="font-medium text-gray-900">
@@ -330,10 +374,17 @@ export default function ProveedoresPage() {
                     <td className="px-4 py-3 text-gray-600">{p.condicionesComerciales || '-'}</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          p.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors duration-300 ${
+                          p.activo
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-gray-100 text-gray-500'
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            p.activo ? 'punto-pulso bg-emerald-500' : 'bg-gray-400'
+                          }`}
+                        />
                         {p.activo ? 'Activo' : 'Inactivo'}
                       </span>
                     </td>
@@ -387,16 +438,38 @@ export default function ProveedoresPage() {
                 ))}
 
               {loading && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-gray-400">
-                    Cargando proveedores...
-                  </td>
-                </tr>
+                <>
+                  {Array.from({ length: 6 }).map((_, fila) => (
+                    <tr key={fila} className="border-t border-gray-100">
+                      {Array.from({ length: 7 }).map((__, col) => (
+                        <td key={col} className="px-4 py-3.5">
+                          <div className={`skeleton h-3 ${col === 0 ? 'w-32' : 'w-20'}`} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </>
               )}
               {!loading && (data?.content.length ?? 0) === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-gray-400">
-                    No hay proveedores que coincidan con los filtros
+                  <td colSpan={7} className="px-4">
+                    <EmptyState
+                      compact
+                      icon={<IconUsers className="h-5 w-5" />}
+                      title="No hay proveedores que coincidan con los filtros"
+                      description="Prueba con otro tipo de servicio o revisa la pestaña de desactivados."
+                      action={
+                        hayFiltros && (
+                          <button
+                            type="button"
+                            onClick={limpiar}
+                            className="cursor-pointer text-[13px] font-medium text-blue-600 hover:text-blue-700"
+                          >
+                            Limpiar filtros
+                          </button>
+                        )
+                      }
+                    />
                   </td>
                 </tr>
               )}
@@ -410,6 +483,7 @@ export default function ProveedoresPage() {
               Mostrando {desde}–{hasta} de {data?.totalElements} proveedores
             </p>
             <div className="flex items-center gap-3">
+              <DensityToggle value={densidad} onChange={setDensidad} />
               <label className="flex items-center gap-2 text-[13px] text-gray-500">
                 <span>Filas</span>
                 <select
@@ -470,7 +544,11 @@ export default function ProveedoresPage() {
       )}
 
       {detalleId !== null && (
-        <ProveedorDetalleModal id={detalleId} onClose={() => setDetalleId(null)} />
+        <ProveedorDetalleModal
+          id={detalleId}
+          onClose={() => setDetalleId(null)}
+          cambio={cambioDelDetalle(contextoCambio, detalleId)}
+        />
       )}
 
       <ConfirmDialog

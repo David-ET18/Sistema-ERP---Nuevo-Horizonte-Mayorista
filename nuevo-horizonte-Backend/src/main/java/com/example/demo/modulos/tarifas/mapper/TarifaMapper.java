@@ -1,5 +1,6 @@
 package com.example.demo.modulos.tarifas.mapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.List;
 import com.example.demo.modulos.catalogo.entity.Destino;
 import com.example.demo.modulos.catalogo.entity.Servicio;
 import com.example.demo.modulos.gestionUsuariosRolesPermisos.entity.Usuario;
+import com.example.demo.modulos.promociones.entity.Promocion;
 import com.example.demo.modulos.proveedores.entity.Proveedor;
 import com.example.demo.modulos.proveedores.mapper.ProveedorMapper;
 import com.example.demo.modulos.tarifas.dto.TarifaDTO;
@@ -50,16 +52,31 @@ public final class TarifaMapper {
 
 	/** Version resumida que consumen otros modulos (cotizaciones, ventas). */
 	public static TarifaDTO toDTO(Tarifa tarifa) {
+		return toDTO(tarifa, null);
+	}
+
+	/**
+	 * Version con la promocion vigente aplicable al servicio de la tarifa. El
+	 * precio final ya incluye el descuento, de modo que el selector de tarifas y
+	 * la cotizacion muestran exactamente el mismo importe.
+	 */
+	public static TarifaDTO toDTO(Tarifa tarifa, Promocion promocion) {
+		BigDecimal precio = tarifa.getPrecio();
+		BigDecimal precioFinal = promocion != null ? promocion.precioConDescuento(precio) : precio;
 		return new TarifaDTO(
 				tarifa.getId(),
 				tarifa.getServicio().getNombre(),
 				tarifa.getDestino().getNombre(),
 				tarifa.getDestino().getId(),
 				ProveedorMapper.nombre(tarifa.getProveedor()),
-				tarifa.getPrecio(),
+				precio,
 				tarifa.getMoneda(),
 				tarifa.getFechaDesde(),
-				tarifa.getFechaHasta());
+				tarifa.getFechaHasta(),
+				promocion != null ? promocion.getId() : null,
+				promocion != null ? promocion.getNombre() : null,
+				promocion != null ? promocion.getDescuentoPorcentaje() : null,
+				precioFinal);
 	}
 
 	public static TarifaListaDTO toListaDTO(Tarifa tarifa) {

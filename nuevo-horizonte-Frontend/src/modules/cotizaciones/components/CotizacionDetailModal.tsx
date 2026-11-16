@@ -7,6 +7,15 @@ import { extractErrorMessage } from '@/api/http'
 import EstadoBadge from './EstadoBadge'
 import { IconX } from '@/components/icons'
 import ModalMarca from '@/components/ModalMarca'
+import { AvisoCambioCard } from '@/components/AvisoCambio'
+import ValorCambiante from '@/components/ValorCambiante'
+import {
+  descripcionAfectada,
+  esAccionNegativa,
+  resaltadoDeCampo,
+  valorAnteriorDeCampo,
+} from '@/modules/notificaciones/utils/cambio'
+import type { ContextoCambio, ResaltadoCampo } from '@/modules/notificaciones/utils/cambio'
 import { useToastStore } from '@/store/toastStore'
 
 interface Props {
@@ -14,6 +23,8 @@ interface Props {
   onClose: () => void
   onEstadoCambiado: () => Promise<void>
   puedeEditar: boolean
+  /** Contexto de la notificación cuando se llega desde un aviso. */
+  cambio?: ContextoCambio | null
 }
 
 export default function CotizacionDetailModal({
@@ -21,6 +32,7 @@ export default function CotizacionDetailModal({
   onClose,
   onEstadoCambiado,
   puedeEditar,
+  cambio = null,
 }: Props) {
   const [detalle, setDetalle] = useState<Cotizacion | null>(null)
   const [nuevoEstado, setNuevoEstado] = useState<EstadoCotizacion>('PENDIENTE')
@@ -29,6 +41,9 @@ export default function CotizacionDetailModal({
 
   const toast = useToastStore((s) => s.show)
 
+  const negativo = cambio ? esAccionNegativa(cambio.accion) : false
+  const referencia = cambio ? descripcionAfectada(cambio) : null
+
   async function cargar() {
     try {
       const data = await detalleCotizacion(id)
@@ -36,7 +51,8 @@ export default function CotizacionDetailModal({
       setNuevoEstado(data.estado)
       setError(null)
     } catch (err) {
-      setError(extractErrorMessage(err))
+      // En una baja el registro puede haber desaparecido: el aviso rojo lo explica.
+      if (!negativo) setError(extractErrorMessage(err))
     }
   }
 
@@ -62,7 +78,23 @@ export default function CotizacionDetailModal({
     }
   }
 
-  if (!detalle && !error) {
+  function marca(etiqueta: string) {
+    if (!cambio) return { resaltado: null as ResaltadoCampo | null, anterior: null as string | null }
+    return {
+      resaltado: resaltadoDeCampo(cambio, etiqueta),
+      anterior: valorAnteriorDeCampo(cambio, etiqueta),
+    }
+  }
+
+  const ahorroTotal = detalle
+    ? detalle.lineas.reduce(
+        (total, l) =>
+          total + Math.max(0, (l.precioBase ?? l.precioUnitario) - l.precioUnitario) * l.cantidadPax,
+        0,
+      )
+    : 0
+
+  if (!detalle && !error && !negativo) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45">
         <div className="rounded-xl bg-white p-6">
@@ -86,8 +118,27 @@ export default function CotizacionDetailModal({
         </div>
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <h3 className="text-lg font-semibold">{detalle?.numero}</h3>
-            {detalle && <EstadoBadge estado={detalle.estado} />}
+            <h3 className="text-lg font-semibold">
+              {detalle?.numero ?? (negativo ? 'Cotización eliminada' : 'Cotización')}
+            </h3>
+            {detalle && (
+              <span
+                className={`inline-flex rounded-full transition-shadow ${
+                  marca('Estado').resaltado === 'actualizado'
+                    ? 'ring-2 ring-amber-400 ring-offset-2'
+                    : marca('Estado').resaltado === 'eliminado'
+                      ? 'ring-2 ring-red-400 ring-offset-2'
+                      : ''
+                }`}
+                title={
+                  marca('Estado').anterior
+                    ? `Antes: ${marca('Estado').anterior} · Ahora: ${detalle.estado}`
+                    : undefined
+                }
+              >
+                <EstadoBadge estado={detalle.estado} />
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -99,22 +150,39 @@ export default function CotizacionDetailModal({
           </button>
         </div>
 
+        {cambio && <AvisoCambioCard contexto={cambio} />}
+
+        {negativo && !detalle && (
+          <div className="aviso-cambio-rojo flex flex-col gap-1.5 rounded-xl border border-red-300 bg-red-50/80 px-4 py-4">
+            <p className="text-[13px] font-semibold text-red-800">Esta cotización ya no está disponible</p>
+            <p className="text-[12px] leading-relaxed text-red-700/85">
+              El aviso corresponde a una eliminación, anulación o rechazo. El registro se conserva en el
+              historial del módulo para no perder trazabilidad.
+            </p>
+            {referencia && (
+              <p className="aviso-campo-eliminado mt-1 inline-flex w-fit items-center rounded-md px-2 py-1 text-[12.5px] font-semibold">
+                {referencia}
+              </p>
+            )}
+          </div>
+        )}
+
         {error && <p className="text-[13px] text-red-700">{error}</p>}
 
         {detalle && (
           <>
             <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-gray-100 bg-gray-50 p-4 text-sm">
-              <InfoRow etiqueta="Agencia" valor={detalle.agencia} />
+              <InfoRow etiqueta="Agencia" valor={detalle.agencia} {...marca('Agencia')} />
               <InfoRow etiqueta="RUC" valor={detalle.rucAgencia || '-'} />
               <InfoRow etiqueta="Asesor" valor={detalle.asesor || '-'} />
               <InfoRow etiqueta="Destino" valor={detalle.destino || '-'} />
               <InfoRow etiqueta="Producto" valor={detalle.producto || '-'} />
-              <InfoRow etiqueta="Fecha de viaje" valor={formatDateDDMMYYYY(detalle.fechaViaje)} />
+              <InfoRow etiqueta="Fecha de viaje" valor={formatDateDDMMYYYY(detalle.fechaViaje)} {...marca('Fecha de viaje')} />
               <InfoRow etiqueta="Pasajeros" valor={String(detalle.lineas.reduce((acc, l) => acc + l.cantidadPax, 0))} />
               <InfoRow etiqueta="Creada" valor={formatFechaHora(detalle.fechaCreacion)} />
               <InfoRow etiqueta="Enviada" valor={formatFechaHora(detalle.fechaEnvio)} />
               <InfoRow etiqueta="Cerrada" valor={formatFechaHora(detalle.fechaCierre)} />
-              <InfoRow etiqueta="Margen" valor={`${Number(detalle.margenPorcentaje ?? 0)} %`} />
+              <InfoRow etiqueta="Margen" valor={`${Number(detalle.margenPorcentaje ?? 0)} %`} {...marca('Margen')} />
               <InfoRow etiqueta="Servicios adicionales" valor={detalle.serviciosAdicionales || '-'} />
             </div>
 
@@ -126,6 +194,8 @@ export default function CotizacionDetailModal({
                     <th className="px-3 py-2 font-semibold">Servicio</th>
                     <th className="px-3 py-2 font-semibold">Destino</th>
                     <th className="px-3 py-2 font-semibold">Proveedor</th>
+                    <th className="px-3 py-2 text-right font-semibold">P. Lista</th>
+                    <th className="px-3 py-2 font-semibold">Promoción</th>
                     <th className="px-3 py-2 text-right font-semibold">P. Unitario</th>
                     <th className="px-3 py-2 text-center font-semibold">Pax</th>
                     <th className="px-3 py-2 text-right font-semibold">Subtotal</th>
@@ -136,7 +206,19 @@ export default function CotizacionDetailModal({
                     <tr key={l.id} className="border-t border-gray-100">
                       <td className="px-3 py-2">{l.servicio}</td>
                       <td className="px-3 py-2">{l.destino}</td>
-                      <td className="px-3 py-2">{l.proveedor}</td>
+                      <td className="px-3 py-2">{l.proveedor || '—'}</td>
+                      <td className="px-3 py-2 text-right text-gray-500">
+                        {formatMonto(l.precioBase ?? l.precioUnitario)}
+                      </td>
+                      <td className="px-3 py-2">
+                        {l.promocion ? (
+                          <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            {l.promocion} · -{Number(l.descuentoPorcentaje ?? 0)}%
+                          </span>
+                        ) : (
+                          <span className="text-gray-400">—</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-right">{formatMonto(l.precioUnitario)}</td>
                       <td className="px-3 py-2 text-center">{l.cantidadPax}</td>
                       <td className="px-3 py-2 text-right font-medium">{formatMonto(l.monto)}</td>
@@ -145,9 +227,15 @@ export default function CotizacionDetailModal({
                 </tbody>
               </table>
               <div className="flex items-center justify-end gap-2">
-                <span className="text-[13px] text-gray-500">Costo base</span>
+                <span className="text-[13px] text-gray-500">Costo neto (con promociones)</span>
                 <p className="font-medium text-gray-800">{formatMonto(detalle.costoBase)}</p>
               </div>
+              {ahorroTotal > 0 && (
+                <div className="flex items-center justify-end gap-2">
+                  <span className="text-[13px] text-emerald-600">Ahorro por promociones</span>
+                  <p className="font-medium text-emerald-700">-{formatMonto(ahorroTotal)}</p>
+                </div>
+              )}
               <div className="flex items-center justify-end gap-2">
                 <span className="text-[13px] text-gray-500">Margen</span>
                 <p className="font-medium text-gray-800">{formatMonto(detalle.margenMonto)}</p>
@@ -220,11 +308,35 @@ export default function CotizacionDetailModal({
   )
 }
 
-function InfoRow({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+function InfoRow({
+  etiqueta,
+  valor,
+  resaltado,
+  anterior,
+}: {
+  etiqueta: string
+  valor: string
+  resaltado?: ResaltadoCampo | null
+  anterior?: string | null
+}) {
+  const alternar = Boolean(resaltado && anterior && anterior !== valor)
+
   return (
-    <p className="flex flex-col">
+    <p
+      className={`flex flex-col rounded-lg px-1.5 py-1 transition-colors ${
+        resaltado === 'creado'
+          ? 'detalle-fila-creado'
+          : resaltado === 'actualizado'
+            ? 'detalle-fila-actualizado'
+            : resaltado === 'eliminado'
+              ? 'detalle-fila-eliminado'
+              : ''
+      }`}
+    >
       <span className="text-[11px] uppercase tracking-wide text-gray-400">{etiqueta}</span>
-      <span className="font-medium capitalize text-gray-800">{valor}</span>
+      <span className="font-medium capitalize text-gray-800">
+        {alternar ? <ValorCambiante valor={valor} anterior={anterior ?? ''} /> : valor}
+      </span>
     </p>
   )
 }

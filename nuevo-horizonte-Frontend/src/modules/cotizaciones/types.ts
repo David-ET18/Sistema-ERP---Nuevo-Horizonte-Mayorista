@@ -19,7 +19,10 @@ export interface CotizacionLista {
 
 export interface CotizacionLinea {
   id: number
-  tarifaId: number
+  /** Presente cuando la linea es una tarifa; null cuando es un paquete. */
+  tarifaId: number | null
+  /** Presente cuando la linea es un paquete; null cuando es una tarifa. */
+  paqueteId: number | null
   servicio: string
   destino: string
   proveedor: string
@@ -27,6 +30,12 @@ export interface CotizacionLinea {
   cantidadPax: number
   monto: number
   moneda: string
+  /** Precio de la tarifa antes del descuento (snapshot al cotizar). */
+  precioBase: number
+  promocionId: number | null
+  /** Nombre de la promoción aplicada, si hubo. */
+  promocion: string | null
+  descuentoPorcentaje: number | null
 }
 
 export interface CotizacionHistorial {
@@ -92,6 +101,21 @@ export interface Tarifa {
   moneda: string
   fechaDesde: string
   fechaHasta: string
+  /** Promoción vigente aplicable al servicio, resuelta por el backend. */
+  promocionId: number | null
+  promocionNombre: string | null
+  descuentoPorcentaje: number | null
+  /** Precio con el descuento ya aplicado: es el que se usa al cotizar. */
+  precioFinal: number
+}
+
+export interface Paquete {
+  id: number
+  nombre: string
+  destino: string | null
+  /** Precio "desde" efectivo: el manual o el menor de sus opciones. */
+  precioDesde: number | null
+  moneda: string | null
 }
 
 export interface FiltrosCotizaciones {
@@ -112,7 +136,9 @@ export interface PaginacionCotizaciones {
 }
 
 export interface CotizacionLineaRequest {
-  tarifaId: number
+  /** Exactamente uno de tarifaId / paqueteId debe venir informado. */
+  tarifaId: number | null
+  paqueteId: number | null
   cantidadPax: number
 }
 
@@ -122,5 +148,7 @@ export interface CotizacionRequest {
   fechaViaje: string | null
   serviciosAdicionales: string
   margenPorcentaje: number
+  /** Estado con el que se guarda en la misma operación (p. ej. ENVIADA). */
+  estado?: EstadoCotizacion | null
   lineas: CotizacionLineaRequest[]
 }

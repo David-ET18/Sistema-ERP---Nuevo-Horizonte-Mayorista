@@ -171,6 +171,411 @@ body {
   }
 }
 
+/* =====================================================================
+   Micro-animaciones y utilidades de diseño compartidas
+   ===================================================================== */
+
+/* Entrada suave hacia arriba (tarjetas, filas, formularios) */
+.animate-fade-up {
+  animation: fade-up-anim 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes fade-up-anim {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Esqueleto de carga con brillo deslizante */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #edf1f6;
+  border-radius: 0.5rem;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Ilustración de estado vacío: flotación muy leve */
+.animate-float {
+  animation: float-anim 5s ease-in-out infinite;
+}
+
+@keyframes float-anim {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+/* Punto de estado activo: pulso suave usando el color de fondo del punto */
+.punto-pulso {
+  position: relative;
+}
+
+.punto-pulso::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  background-color: inherit;
+  animation: punto-pulso-anim 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes punto-pulso-anim {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* Tarifas por vencer: halo ámbar que respira */
+.animate-pulse-amber {
+  animation: amber-pulse-anim 2.2s ease-in-out infinite;
+}
+
+@keyframes amber-pulse-anim {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0);
+  }
+}
+
+/* Badge "Destacada" con brillo suave */
+.badge-destacada {
+  animation: destacada-glow 2.8s ease-in-out infinite;
+}
+
+@keyframes destacada-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.4), 0 0 10px rgba(251, 191, 36, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.8), 0 0 22px rgba(251, 191, 36, 0.7);
+  }
+}
+
+/* Cinta de descuento con muesca lateral */
+.cinta-descuento {
+  position: relative;
+  border-radius: 0 0.75rem 0.75rem 0;
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  box-shadow: 0 10px 24px -10px rgba(185, 28, 28, 0.85);
+}
+
+.cinta-descuento::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 7px solid #7f1d1d;
+}
+
+/* Tarjetas con elevación al pasar el mouse */
+.tarjeta-elevable {
+  transition:
+    transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.35s ease;
+}
+
+.tarjeta-elevable:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 24px 44px -26px rgba(15, 23, 42, 0.42);
+}
+
+/* Tablas: encabezado sticky, zebra sutil y hover con borde izquierdo */
+.tabla-sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: #f9fafb;
+  box-shadow: inset 0 -1px 0 #e5e7eb;
+}
+
+.tabla-zebra tbody tr:nth-child(even) {
+  background-color: rgba(248, 250, 252, 0.7);
+}
+
+.tabla-filas tbody tr {
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.tabla-filas tbody tr:hover,
+.tabla-zebra.tabla-filas tbody tr:hover {
+  background-color: #f1f5f9;
+  box-shadow: inset 3px 0 0 var(--color-brand);
+}
+
+.tabla-compacta td,
+.tabla-compacta th {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+
+/* Tablas de datos: contenido en una sola línea, cifras tabulares y celdas
+   centradas verticalmente para que los títulos queden alineados con sus filas. */
+.tabla-datos th,
+.tabla-datos td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.tabla-datos td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Para columnas de texto largo que sí deben poder ocupar varias líneas. */
+.tabla-datos td.celda-multilinea {
+  white-space: normal;
+  min-width: 16rem;
+}
+
+/* Fondo con gradiente animado lento (login) */
+.fondo-gradiente-animado {
+  background: linear-gradient(125deg, #0b1b3a, #143b72, #1d4ed8, #0b1b3a);
+  background-size: 300% 300%;
+  animation: gradiente-anim 20s ease infinite;
+}
+
+@keyframes gradiente-anim {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Notificación nueva: fondo verde que se desvanece */
+.nueva-notificacion {
+  animation: nueva-notif-anim 2.8s ease-out;
+}
+
+@keyframes nueva-notif-anim {
+  0% {
+    background-color: rgba(16, 185, 129, 0.16);
+  }
+  100% {
+    background-color: rgba(16, 185, 129, 0);
+  }
+}
+
+/* Confeti sutil (primera venta confirmada) */
+.confetti-piece {
+  position: absolute;
+  top: -8vh;
+  width: 7px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation-name: confetti-fall;
+  animation-timing-function: cubic-bezier(0.25, 0.6, 0.35, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift, 0px), 112vh, 0) rotate(720deg);
+  }
+}
+
+/* Aviso de cambio de una notificación: rojo brillante para bajas o negativos */
+.aviso-cambio-rojo {
+  animation: aviso-rojo-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes aviso-rojo-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(239, 68, 68, 0.18),
+      0 8px 20px -14px rgba(239, 68, 68, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(239, 68, 68, 0.16),
+      0 12px 28px -12px rgba(239, 68, 68, 0.9);
+  }
+}
+
+/* Campo o elemento que ya no existe: rojo brillante y tachado */
+.aviso-campo-eliminado {
+  background-color: rgba(254, 226, 226, 0.92);
+  color: #991b1b;
+  text-decoration: line-through;
+  text-decoration-color: #ef4444;
+  text-decoration-thickness: 2px;
+  box-shadow:
+    0 0 0 1px rgba(239, 68, 68, 0.5),
+    0 0 14px rgba(239, 68, 68, 0.4);
+  animation: campo-eliminado-glow 1.9s ease-in-out infinite;
+}
+
+@keyframes campo-eliminado-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(239, 68, 68, 0.45),
+      0 0 10px rgba(239, 68, 68, 0.3);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(239, 68, 68, 0.28),
+      0 0 22px rgba(239, 68, 68, 0.65);
+  }
+}
+
+/* Filas resaltadas cuando se llega desde una notificación */
+.tabla-filas tbody tr.fila-foco-verde {
+  background-color: rgba(16, 185, 129, 0.12);
+  box-shadow: inset 3px 0 0 #10b981;
+}
+
+.tabla-filas tbody tr.fila-foco-amarillo {
+  background-color: rgba(245, 158, 11, 0.14);
+  box-shadow: inset 3px 0 0 #f59e0b;
+  animation: fila-amarillo-pulso 2.6s ease-in-out infinite;
+}
+
+.tabla-filas tbody tr.fila-foco-rojo {
+  background-color: rgba(239, 68, 68, 0.12);
+  box-shadow: inset 3px 0 0 #ef4444;
+}
+
+@keyframes fila-amarillo-pulso {
+  0%,
+  100% {
+    background-color: rgba(245, 158, 11, 0.1);
+  }
+  50% {
+    background-color: rgba(245, 158, 11, 0.22);
+  }
+}
+
+/* Tarjetas resaltadas cuando el módulo no usa tabla (promociones) */
+article.fila-foco-verde {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+article.fila-foco-amarillo {
+  outline: 2px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+article.fila-foco-rojo {
+  outline: 2px solid #ef4444;
+  outline-offset: 2px;
+}
+
+/* Celda de precio que alterna el valor anterior y el nuevo */
+.precio-cambio-amarillo {
+  border-radius: 0.5rem;
+  animation: precio-amarillo-pulso 1.8s ease-in-out infinite;
+}
+
+@keyframes precio-amarillo-pulso {
+  0%,
+  100% {
+    background-color: rgba(245, 158, 11, 0.1);
+  }
+  50% {
+    background-color: rgba(245, 158, 11, 0.28);
+  }
+}
+
+/* Filas destacadas dentro de la vista previa (modal del ojo) */
+.detalle-fila-creado {
+  background-color: rgba(16, 185, 129, 0.1);
+  box-shadow: inset 3px 0 0 #10b981;
+}
+
+.detalle-fila-actualizado {
+  background-color: rgba(245, 158, 11, 0.12);
+  box-shadow: inset 3px 0 0 #f59e0b;
+  animation: detalle-amarillo-pulso 2.6s ease-in-out infinite;
+}
+
+.detalle-fila-eliminado {
+  background-color: rgba(239, 68, 68, 0.1);
+  box-shadow: inset 3px 0 0 #ef4444;
+}
+
+@keyframes detalle-amarillo-pulso {
+  0%,
+  100% {
+    background-color: rgba(245, 158, 11, 0.08);
+  }
+  50% {
+    background-color: rgba(245, 158, 11, 0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-float,
+  .punto-pulso::after,
+  .animate-pulse-amber,
+  .badge-destacada,
+  .fondo-gradiente-animado,
+  .nueva-notificacion,
+  .tarjeta-elevable,
+  .confetti-piece,
+  .aviso-cambio-rojo,
+  .aviso-campo-eliminado,
+  .fila-foco-amarillo,
+  .detalle-fila-actualizado,
+  .precio-cambio-amarillo {
+    animation: none !important;
+  }
+  .tarjeta-elevable:hover {
+    transform: none;
+  }
+}
+
 /* Scroll interno del menu lateral: fino, sin barra por defecto */
 .sidebar-scroll {
   scrollbar-width: thin;

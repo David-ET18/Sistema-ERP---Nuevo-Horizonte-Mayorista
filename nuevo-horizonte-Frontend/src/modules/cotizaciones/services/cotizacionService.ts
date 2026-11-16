@@ -7,6 +7,7 @@ import type {
   FiltrosCotizaciones,
   KpisCotizaciones,
   PaginacionCotizaciones,
+  Paquete,
   Tarifa,
 } from '../types'
 
@@ -75,5 +76,10 @@ export async function listarDestinos(): Promise<Destino[]> {
 
 export async function listarTarifasVigentes(): Promise<Tarifa[]> {
   const { data } = await http.get<Tarifa[]>(`${BASE}/referencias/tarifas`)
+  return data
+}
+
+export async function listarPaquetes(): Promise<Paquete[]> {
+  const { data } = await http.get<Paquete[]>(`${BASE}/referencias/paquetes`)
   return data
 }

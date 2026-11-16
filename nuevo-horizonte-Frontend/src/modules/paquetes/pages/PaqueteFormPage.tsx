@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
 import type { Destino, PaqueteOpcion, PaquetePayload, PaqueteVuelo } from '../types'
@@ -13,7 +14,19 @@ import {
   listarOpcionesIncluye,
 } from '../services/paqueteService'
 import { extractErrorMessage } from '@/api/http'
-import { IconPlus, IconSave, IconSend, IconTrash, IconX } from '@/components/icons'
+import PageHeader from '@/components/PageHeader'
+import {
+  IconBriefcase,
+  IconCheckCircle,
+  IconHandshake,
+  IconInfo,
+  IconMoney,
+  IconPlus,
+  IconSave,
+  IconSend,
+  IconTrash,
+  IconX,
+} from '@/components/icons'
 import { useToastStore } from '@/store/toastStore'
 import { soloTexto } from '@/utils/validacion'
 
@@ -37,6 +50,13 @@ const OPCION_VACIA: PaqueteOpcion = {
 }
 
 const CATEGORIAS_SUGERIDAS = ['Nacional', 'Internacional', 'Aéreo', 'Terrestre', 'Crucero', 'Premium']
+
+const PRECIOS = [
+  { campo: 'precioSimple', etiqueta: 'Simple' },
+  { campo: 'precioDoble', etiqueta: 'Doble' },
+  { campo: 'precioTriple', etiqueta: 'Triple' },
+  { campo: 'precioNino', etiqueta: 'Niño' },
+] as const
 
 export default function PaqueteFormPage() {
   const navigate = useNavigate()
@@ -133,8 +153,11 @@ export default function PaqueteFormPage() {
   }
 
   function validar(): string | null {
-    if (!nombre.trim()) return 'El título del paquete es obligatorio'
-    if (!destinoId) return 'Selecciona el destino del paquete'
+    if (!nombre.trim()) return 'El nombre del paquete es obligatorio.'
+    if (!destinoId) return 'Selecciona el destino del paquete.'
+    if (fechaInicioViaje && fechaFinViaje && fechaFinViaje < fechaInicioViaje) {
+      return 'La fecha de fin de viaje no puede ser anterior a la fecha de inicio.'
+    }
     return null
   }
 
@@ -187,27 +210,78 @@ export default function PaqueteFormPage() {
   }
 
   if (cargando) {
-    return <p className="text-sm text-gray-400">Cargando paquete...</p>
+    return (
+      <section className="flex flex-col gap-4">
+        <PageHeader
+          icon={<IconBriefcase className="h-5 w-5" />}
+          title="Editar producto turístico"
+          description="Cargando la información del paquete…"
+          breadcrumb={[
+            { label: 'Inicio', to: '/' },
+            { label: 'Paquetes', to: '/paquetes' },
+            { label: 'Editar' },
+          ]}
+        />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="h-72 animate-pulse rounded-2xl border border-gray-200/70 bg-white" />
+          <div className="h-72 animate-pulse rounded-2xl border border-gray-200/70 bg-white" />
+        </div>
+      </section>
+    )
   }
 
   return (
     <section className="flex flex-col gap-5">
-      <div>
-        <h2 className="text-xl font-semibold text-gray-900">
-          {editando ? 'Editar Producto Turístico' : 'Crear Nuevo Producto Turístico'}
-        </h2>
-        <p className="mt-1 text-sm text-gray-500">Crea paquetes combinando servicios y tarifas vigentes</p>
-      </div>
+      <PageHeader
+        icon={<IconBriefcase className="h-5 w-5" />}
+        title={editando ? 'Editar producto turístico' : 'Nuevo producto turístico'}
+        description="Define la información comercial, el itinerario y las tarifas del paquete que verán las agencias."
+        breadcrumb={[
+          { label: 'Inicio', to: '/' },
+          { label: 'Paquetes', to: '/paquetes' },
+          { label: editando ? 'Editar' : 'Nuevo' },
+        ]}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => guardar('BORRADOR')}
+              disabled={guardando}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-[12.5px] font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <IconSave width={15} height={15} /> Guardar borrador
+            </button>
+            <button
+              type="button"
+              onClick={() => guardar('ACTIVO')}
+              disabled={guardando}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-sm transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <IconSend width={15} height={15} /> {guardando ? 'Guardando…' : 'Publicar'}
+            </button>
+          </div>
+        }
+      />
 
       {error && (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</p>
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700"
+        >
+          <IconInfo className="mt-0.5 h-4 w-4 shrink-0" />
+          {error}
+        </p>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* ---- Columna principal ---- */}
-        <div className="flex flex-col gap-5">
-          <Card titulo="Información del paquete">
-            <Campo label="Título del paquete" obligatorio>
+        <div className="flex min-w-0 flex-col gap-5">
+          <Seccion
+            icono={<IconInfo className="h-5 w-5" />}
+            titulo="Información general"
+            descripcion="Datos que identifican el paquete en el catálogo y en la vitrina comercial."
+          >
+            <Campo label="Nombre del paquete" obligatorio ayuda="Es el título que verán las agencias en el catálogo.">
               <input
                 type="text"
                 className={inputClase}
@@ -217,16 +291,19 @@ export default function PaqueteFormPage() {
               />
             </Campo>
 
-            <Campo label="Información del destino">
+            <Campo
+              label="Descripción comercial"
+              ayuda="Resumen breve y atractivo que aparece en la tarjeta del paquete."
+            >
               <textarea
-                className={`${inputClase} min-h-[80px] resize-y`}
+                className={`${inputClase} min-h-[96px] resize-y`}
                 value={descripcion}
                 onChange={(e) => setDescripcion(soloTexto(e.target.value))}
-                placeholder="Resumen atractivo para la tarjeta..."
+                placeholder="Ej: Recorre las ciudades más emblemáticas de Europa con guías locales y alojamiento incluido."
               />
             </Campo>
 
-            <Campo label="Destino" obligatorio>
+            <Campo label="Destino principal" obligatorio ayuda="Ciudad, región o país donde se desarrolla el viaje.">
               <select className={inputClase} value={destinoId} onChange={(e) => setDestinoId(e.target.value)}>
                 <option value="">Seleccionar destino</option>
                 {destinos.map((d) => (
@@ -237,8 +314,8 @@ export default function PaqueteFormPage() {
               </select>
             </Campo>
 
-            <div className="grid grid-cols-3 gap-3">
-              <Campo label="Inicio de Viaje">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Campo label="Inicio del viaje" ayuda="Fecha de salida.">
                 <input
                   type="date"
                   className={inputClase}
@@ -246,7 +323,7 @@ export default function PaqueteFormPage() {
                   onChange={(e) => setFechaInicioViaje(e.target.value)}
                 />
               </Campo>
-              <Campo label="Fin de Viaje">
+              <Campo label="Fin del viaje" ayuda="Fecha de regreso.">
                 <input
                   type="date"
                   className={inputClase}
@@ -254,247 +331,243 @@ export default function PaqueteFormPage() {
                   onChange={(e) => setFechaFinViaje(e.target.value)}
                 />
               </Campo>
-              <Campo label="Cierre Venta">
+              <Campo label="Cierre de venta" ayuda="Última fecha en que se puede vender.">
                 <input
                   type="date"
-                  className={`${inputClase} border-red-300 text-red-700`}
+                  className={inputClase}
                   value={fechaCierreVenta}
                   onChange={(e) => setFechaCierreVenta(e.target.value)}
                 />
               </Campo>
             </div>
-          </Card>
+          </Seccion>
 
-          <Card
+          <Seccion
+            icono={<IconSend className="h-5 w-5" />}
             titulo="Itinerario de vuelos"
+            descripcion="Registra cada tramo aéreo incluido. Si el paquete no incluye vuelos, puedes dejarlo vacío."
             accion={
-              <button type="button" onClick={agregarVuelo} className={botonAccion}>
-                <IconPlus /> Agregar vuelo
+              <button type="button" onClick={agregarVuelo} className={botonSeccion}>
+                <IconPlus width={15} height={15} /> Agregar vuelo
               </button>
             }
           >
             {vuelos.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-gray-200 py-6 text-center text-sm text-gray-400">
-                No hay vuelos registrados.
-              </p>
+              <EstadoVacio
+                titulo="Sin vuelos registrados"
+                texto="Agrega los tramos del itinerario si el paquete incluye transporte aéreo."
+              />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-[11px] uppercase tracking-wide text-gray-500">
-                      <th className="px-2 py-2 font-semibold">Aerolínea</th>
-                      <th className="px-2 py-2 font-semibold">Origen</th>
-                      <th className="px-2 py-2 font-semibold">Destino</th>
-                      <th className="px-2 py-2 font-semibold">Salida</th>
-                      <th className="px-2 py-2 font-semibold">Llegada</th>
-                      <th className="px-2 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vuelos.map((v, i) => (
-                      <tr key={i} className="border-t border-gray-100">
-                        <td className="px-2 py-1.5">
-                          <input
-                            type="text"
-                            className={celdaClase}
-                            value={v.aerolinea}
-                            onChange={(e) => actualizarVuelo(i, 'aerolinea', soloTexto(e.target.value))}
-                            placeholder="Ej: LATAM"
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <input
-                            type="text"
-                            className={celdaClase}
-                            value={v.origen}
-                            onChange={(e) => actualizarVuelo(i, 'origen', soloTexto(e.target.value))}
-                            placeholder="Lima"
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <input
-                            type="text"
-                            className={celdaClase}
-                            value={v.destino}
-                            onChange={(e) => actualizarVuelo(i, 'destino', soloTexto(e.target.value))}
-                            placeholder="Cusco"
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <input
-                            type="datetime-local"
-                            className={celdaClase}
-                            value={v.fechaSalida}
-                            onChange={(e) => actualizarVuelo(i, 'fechaSalida', e.target.value)}
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <input
-                            type="datetime-local"
-                            className={celdaClase}
-                            value={v.fechaLlegada}
-                            onChange={(e) => actualizarVuelo(i, 'fechaLlegada', e.target.value)}
-                          />
-                        </td>
-                        <td className="px-2 py-1.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => quitarVuelo(i)}
-                            className="cursor-pointer rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
-                            aria-label="Quitar vuelo"
-                          >
-                            <IconTrash />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+              vuelos.map((v, i) => (
+                <div key={i} className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-gray-700">
+                      <IconSend width={14} height={14} className="text-brand" />
+                      Vuelo {i + 1}
+                    </span>
+                    <button type="button" onClick={() => quitarVuelo(i)} className={botonQuitar}>
+                      <IconTrash width={13} height={13} /> Quitar
+                    </button>
+                  </div>
 
-          <Card
-            titulo="Opciones y Tarifas"
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <Campo label="Aerolínea">
+                      <input
+                        type="text"
+                        className={inputClase}
+                        value={v.aerolinea}
+                        onChange={(e) => actualizarVuelo(i, 'aerolinea', soloTexto(e.target.value))}
+                        placeholder="Ej: LATAM"
+                      />
+                    </Campo>
+                    <Campo label="Origen">
+                      <input
+                        type="text"
+                        className={inputClase}
+                        value={v.origen}
+                        onChange={(e) => actualizarVuelo(i, 'origen', soloTexto(e.target.value))}
+                        placeholder="Ej: Lima"
+                      />
+                    </Campo>
+                    <Campo label="Destino">
+                      <input
+                        type="text"
+                        className={inputClase}
+                        value={v.destino}
+                        onChange={(e) => actualizarVuelo(i, 'destino', soloTexto(e.target.value))}
+                        placeholder="Ej: Cusco"
+                      />
+                    </Campo>
+                    <Campo label="Salida">
+                      <input
+                        type="datetime-local"
+                        className={inputClase}
+                        value={v.fechaSalida}
+                        onChange={(e) => actualizarVuelo(i, 'fechaSalida', e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="Llegada">
+                      <input
+                        type="datetime-local"
+                        className={inputClase}
+                        value={v.fechaLlegada}
+                        onChange={(e) => actualizarVuelo(i, 'fechaLlegada', e.target.value)}
+                      />
+                    </Campo>
+                  </div>
+                </div>
+              ))
+            )}
+          </Seccion>
+
+          <Seccion
+            icono={<IconMoney className="h-5 w-5" />}
+            titulo="Opciones y tarifas"
+            descripcion="Cada opción agrupa un alojamiento o servicio con sus precios según la ocupación."
             accion={
-              <button type="button" onClick={agregarOpcion} className={botonAccion}>
-                <IconPlus /> Agregar Opción
+              <button type="button" onClick={agregarOpcion} className={botonSeccion}>
+                <IconPlus width={15} height={15} /> Agregar opción
               </button>
             }
           >
             {opciones.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-gray-200 py-6 text-center text-sm text-gray-400">
-                No hay opciones registradas.
-              </p>
+              <EstadoVacio
+                titulo="Sin opciones registradas"
+                texto="Agrega al menos una opción con hotel o servicio y sus precios por ocupación."
+              />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-[11px] uppercase tracking-wide text-gray-500">
-                      <th className="px-2 py-2 font-semibold">Hotel/Servicio</th>
-                      <th className="px-2 py-2 font-semibold">Desde</th>
-                      <th className="px-2 py-2 font-semibold">Hasta</th>
-                      <th className="px-2 py-2 font-semibold">Incluye</th>
-                      <th className="px-2 py-2 font-semibold">Simple</th>
-                      <th className="px-2 py-2 font-semibold">Doble</th>
-                      <th className="px-2 py-2 font-semibold">Triple</th>
-                      <th className="px-2 py-2 font-semibold">Niño</th>
-                      <th className="px-2 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {opciones.map((o, i) => (
-                      <tr key={i} className="border-t border-gray-100">
-                        <td className="px-2 py-1.5">
-                          <input
-                            type="text"
-                            className={`${celdaClase} w-36`}
-                            value={o.hotelServicio}
-                            onChange={(e) => actualizarOpcion(i, 'hotelServicio', soloTexto(e.target.value))}
-                            placeholder="Ej: Hotel Paracas"
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <input
-                            type="date"
-                            className={celdaClase}
-                            value={o.fechaDesde}
-                            onChange={(e) => actualizarOpcion(i, 'fechaDesde', e.target.value)}
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <input
-                            type="date"
-                            className={celdaClase}
-                            value={o.fechaHasta}
-                            onChange={(e) => actualizarOpcion(i, 'fechaHasta', e.target.value)}
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <select
-                            className={celdaClase}
-                            value={o.incluye}
-                            onChange={(e) => actualizarOpcion(i, 'incluye', e.target.value)}
-                          >
-                            <option value="">Solo...</option>
-                            {opcionesIncluye.map((op) => (
-                              <option key={op} value={op}>
-                                {op}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        {(['precioSimple', 'precioDoble', 'precioTriple', 'precioNino'] as const).map((campo) => (
-                          <td key={campo} className="px-2 py-1.5">
-                            <input
-                              type="number"
-                              min={0}
-                              step="0.01"
-                              className={`${celdaClase} w-20`}
-                              value={o[campo]}
-                              onChange={(e) => actualizarOpcion(i, campo, Number(e.target.value))}
-                            />
-                          </td>
+              opciones.map((o, i) => (
+                <div key={i} className="rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-gray-700">
+                      <IconMoney width={14} height={14} className="text-brand" />
+                      Opción {i + 1}
+                    </span>
+                    <button type="button" onClick={() => quitarOpcion(i)} className={botonQuitar}>
+                      <IconTrash width={13} height={13} /> Quitar
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Campo label="Hotel o servicio" ayuda="Alojamiento o servicio que incluye esta opción.">
+                      <input
+                        type="text"
+                        className={inputClase}
+                        value={o.hotelServicio}
+                        onChange={(e) => actualizarOpcion(i, 'hotelServicio', soloTexto(e.target.value))}
+                        placeholder="Ej: Hotel Paracas Resort"
+                      />
+                    </Campo>
+                    <Campo label="Incluye" ayuda="Plan o régimen del servicio.">
+                      <select
+                        className={inputClase}
+                        value={o.incluye}
+                        onChange={(e) => actualizarOpcion(i, 'incluye', e.target.value)}
+                      >
+                        <option value="">Seleccionar plan</option>
+                        {opcionesIncluye.map((op) => (
+                          <option key={op} value={op}>
+                            {op}
+                          </option>
                         ))}
-                        <td className="px-2 py-1.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => quitarOpcion(i)}
-                            className="cursor-pointer rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
-                            aria-label="Quitar opción"
-                          >
-                            <IconTrash />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      </select>
+                    </Campo>
+                    <Campo label="Vigencia desde">
+                      <input
+                        type="date"
+                        className={inputClase}
+                        value={o.fechaDesde}
+                        onChange={(e) => actualizarOpcion(i, 'fechaDesde', e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="Vigencia hasta">
+                      <input
+                        type="date"
+                        className={inputClase}
+                        value={o.fechaHasta}
+                        onChange={(e) => actualizarOpcion(i, 'fechaHasta', e.target.value)}
+                      />
+                    </Campo>
+                  </div>
+
+                  <div className="mt-4 rounded-lg border border-gray-200 bg-white p-3.5">
+                    <p className="mb-3 text-[11px] font-semibold tracking-[0.08em] text-gray-500 uppercase">
+                      Precio por persona según ocupación
+                    </p>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {PRECIOS.map(({ campo, etiqueta }) => (
+                        <Campo key={campo} label={etiqueta}>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            className={inputClase}
+                            value={o[campo]}
+                            onChange={(e) => actualizarOpcion(i, campo, Number(e.target.value))}
+                            placeholder="0.00"
+                          />
+                        </Campo>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))
             )}
-          </Card>
+          </Seccion>
         </div>
 
         {/* ---- Columna lateral ---- */}
-        <div className="flex flex-col gap-5">
-          <Card titulo="Publicación">
-            <button
-              type="button"
-              onClick={() => guardar('BORRADOR')}
-              disabled={guardando}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <IconSave /> Guardar borrador
-            </button>
-            <button
-              type="button"
-              onClick={() => guardar('ACTIVO')}
-              disabled={guardando}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <IconSend /> {guardando ? 'Guardando...' : 'Publicar paquete'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/paquetes')}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 text-[13px] text-gray-500 hover:text-gray-700"
-            >
-              <IconX /> Cancelar
-            </button>
-          </Card>
+        <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-44 lg:self-start">
+          <SeccionLight
+            icono={<IconCheckCircle className="h-5 w-5" />}
+            titulo="Publicación"
+            descripcion="Decide cómo guardar el paquete antes de salir de esta pantalla."
+          >
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => guardar('ACTIVO')}
+                disabled={guardando}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <IconSend width={16} height={16} />
+                {guardando ? 'Guardando…' : editando ? 'Guardar y publicar' : 'Publicar paquete'}
+              </button>
+              <button
+                type="button"
+                onClick={() => guardar('BORRADOR')}
+                disabled={guardando}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <IconSave width={16} height={16} /> Guardar como borrador
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/paquetes')}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-700"
+              >
+                <IconX width={14} height={14} /> Cancelar y volver
+              </button>
+            </div>
+            <p className="rounded-lg bg-gray-50 px-3 py-2 text-[11.5px] leading-relaxed text-gray-500">
+              El borrador no se muestra a las agencias. Al publicar, el paquete queda activo en el catálogo.
+            </p>
+          </SeccionLight>
 
-          <Card titulo="Configuración">
-            <Campo label="Categoría">
-              <div className="flex flex-col gap-2">
-                <select className={inputClase} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-                  <option value="">Selecciona...</option>
-                  {[...new Set([...categorias, ...CATEGORIAS_SUGERIDAS])].map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <SeccionLight
+            icono={<IconBriefcase className="h-5 w-5" />}
+            titulo="Configuración comercial"
+            descripcion="Ajustes de presentación y precio referencial."
+          >
+            <Campo label="Categoría" ayuda="Agrupa el paquete en el catálogo.">
+              <select className={inputClase} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+                <option value="">Sin categoría</option>
+                {[...new Set([...categorias, ...CATEGORIAS_SUGERIDAS])].map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </Campo>
 
             <div className="grid grid-cols-2 gap-3">
@@ -507,7 +580,7 @@ export default function PaqueteFormPage() {
                   ))}
                 </select>
               </Campo>
-              <Campo label='Precio "DESDE"'>
+              <Campo label="Precio desde" ayuda="Referencial.">
                 <input
                   type="number"
                   min={0}
@@ -520,54 +593,68 @@ export default function PaqueteFormPage() {
               </Campo>
             </div>
 
-            <Campo label="Duración">
+            <Campo label="Duración" ayuda="Texto visible en la tarjeta del paquete.">
               <input
                 type="text"
                 className={inputClase}
                 value={duracionTexto}
                 onChange={(e) => setDuracionTexto(e.target.value)}
-                placeholder="Ej: 5 Días / 4 Noches"
+                placeholder="Ej: 5 días / 4 noches"
               />
             </Campo>
 
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2.5">
-              <span className="text-[13px] font-medium text-gray-700">Destacar en inicio</span>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="text-[12.5px] font-semibold text-gray-700">Destacar en inicio</p>
+                <p className="text-[11px] text-gray-400">Muestra el paquete en la sección de destacados.</p>
+              </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={destacado}
+                aria-label="Destacar en inicio"
                 onClick={() => setDestacado((v) => !v)}
                 className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors ${
                   destacado ? 'bg-brand' : 'bg-gray-300'
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${
                     destacado ? 'left-[22px]' : 'left-0.5'
                   }`}
                 />
               </button>
             </div>
-          </Card>
+          </SeccionLight>
 
-          <Card titulo="Aliados">
-            <div className="flex max-h-56 flex-col gap-2 overflow-y-auto pr-1">
-              {aerolineasSugeridas.map((aerolinea) => (
-                <label
-                  key={aerolinea}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
-                >
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 cursor-pointer accent-[var(--color-brand)]"
-                    checked={aliados.includes(aerolinea)}
-                    onChange={() => toggleAliado(aerolinea)}
-                  />
-                  {aerolinea}
-                </label>
-              ))}
-            </div>
-          </Card>
+          <SeccionLight
+            icono={<IconHandshake className="h-5 w-5" />}
+            titulo="Aerolíneas aliadas"
+            descripcion="Selecciona las aerolíneas con las que se comercializa este paquete."
+          >
+            {aerolineasSugeridas.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-gray-200 px-3 py-4 text-center text-[12px] text-gray-400">
+                No hay aerolíneas configuradas.
+              </p>
+            ) : (
+              <div className="flex max-h-56 flex-col gap-1 overflow-y-auto pr-1">
+                {aerolineasSugeridas.map((aerolinea) => (
+                  <label
+                    key={aerolinea}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] text-gray-700 transition hover:bg-gray-50"
+                  >
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer accent-[var(--color-brand)]"
+                      checked={aliados.includes(aerolinea)}
+                      onChange={() => toggleAliado(aerolinea)}
+                    />
+                    {aerolinea}
+                  </label>
+                ))}
+              </div>
+            )}
+          </SeccionLight>
         </div>
       </div>
     </section>
@@ -575,50 +662,102 @@ export default function PaqueteFormPage() {
 }
 
 const inputClase =
-  'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-brand'
+  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 shadow-sm transition focus:border-brand focus:ring-2 focus:ring-brand/25 focus:outline-none'
 
-const celdaClase =
-  'w-full rounded-md border border-gray-200 px-2 py-1.5 text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-brand'
+const botonSeccion =
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-[12.5px] font-semibold text-gray-700 transition hover:bg-gray-50'
 
-const botonAccion =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-medium text-white hover:bg-blue-700'
+const botonQuitar =
+  'inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-gray-400 transition hover:bg-red-50 hover:text-red-600'
 
-function Card({
+function Seccion({
+  icono,
   titulo,
+  descripcion,
   accion,
   children,
 }: {
+  icono: ReactNode
   titulo: string
-  accion?: React.ReactNode
-  children: React.ReactNode
+  descripcion?: string
+  accion?: ReactNode
+  children: ReactNode
 }) {
   return (
-    <div className="rounded-xl bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-base font-semibold text-gray-900">{titulo}</h3>
+    <section className="rounded-2xl border border-gray-200/70 bg-white p-5 shadow-sm sm:p-6">
+      <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+            {icono}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-gray-900">{titulo}</h2>
+            {descripcion && <p className="mt-0.5 text-[12.5px] leading-relaxed text-gray-500">{descripcion}</p>}
+          </div>
+        </div>
         {accion}
-      </div>
+      </header>
       <div className="flex flex-col gap-4">{children}</div>
-    </div>
+    </section>
+  )
+}
+
+/** Tarjeta compacta para la columna lateral. */
+function SeccionLight({
+  icono,
+  titulo,
+  descripcion,
+  children,
+}: {
+  icono: ReactNode
+  titulo: string
+  descripcion?: string
+  children: ReactNode
+}) {
+  return (
+    <section className="rounded-2xl border border-gray-200/70 bg-white p-5 shadow-sm">
+      <header className="mb-4 flex items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+          {icono}
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-semibold text-gray-900">{titulo}</h2>
+          {descripcion && <p className="mt-0.5 text-[12px] leading-relaxed text-gray-500">{descripcion}</p>}
+        </div>
+      </header>
+      <div className="flex flex-col gap-4">{children}</div>
+    </section>
   )
 }
 
 function Campo({
   label,
   obligatorio,
+  ayuda,
   children,
 }: {
   label: string
   obligatorio?: boolean
-  children: React.ReactNode
+  ayuda?: string
+  children: ReactNode
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[13px] font-medium text-gray-600">
+      <span className="text-[12.5px] font-semibold text-gray-700">
         {label}
         {obligatorio && <span className="text-red-500"> *</span>}
       </span>
       {children}
+      {ayuda && <span className="text-[11.5px] leading-snug text-gray-400">{ayuda}</span>}
     </label>
+  )
+}
+
+function EstadoVacio({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 px-4 py-8 text-center">
+      <p className="text-[13px] font-semibold text-gray-600">{titulo}</p>
+      <p className="max-w-sm text-[12px] leading-relaxed text-gray-400">{texto}</p>
+    </div>
   )
 }

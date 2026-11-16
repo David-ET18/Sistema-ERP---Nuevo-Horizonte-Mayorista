@@ -100,7 +100,7 @@ export const AUTH_INPUT_CLASSES =
 /** Panel izquierdo de marca compartido por Login y Registro. */
 export default function AuthBranding() {
   return (
-    <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0b1b3a] p-10 text-white lg:flex">
+    <aside className="fondo-gradiente-animado relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex">
       <div className="bg-[radial-gradient(circle,rgba(255,255,255,0.12)_1px,transparent_1px)] bg-[size:26px_26px] absolute inset-0" />
 
       <header className="relative flex items-center">

@@ -38,6 +38,7 @@ public final class VentaMapper {
 		return new CotizacionVentaRefDTO(
 				cotizacion.getId(),
 				cotizacion.getNumero(),
+				cotizacion.getAgencia().getId(),
 				AgenciaMapper.nombre(cotizacion.getAgencia()),
 				montoEstimado);
 	}

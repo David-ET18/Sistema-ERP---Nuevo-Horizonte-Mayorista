@@ -23,6 +23,7 @@ import com.example.demo.modulos.catalogo.entity.Servicio;
 import com.example.demo.modulos.catalogo.mapper.ServicioMapper;
 import com.example.demo.modulos.catalogo.repository.ServicioRepository;
 import com.example.demo.modulos.notificaciones.service.NotificacionService;
+import com.example.demo.util.Cambios;
 import com.example.demo.util.Specifications;
 import com.example.demo.util.Textos;
 
@@ -104,10 +105,14 @@ public class ServicioService {
 		Servicio servicio = new Servicio();
 		ServicioMapper.aplicar(servicio, request);
 		Servicio guardado = servicioRepository.save(servicio);
-		notificar("Nuevo servicio: " + guardado.getNombre(),
+		notificar(guardado.getId(), "CREADO", "Nuevo servicio: " + guardado.getNombre(),
 				"Se creó el servicio " + guardado.getNombre() + " (" + guardado.getCategoria() + ").",
-				"Categoría: " + guardado.getCategoria() + " · Estado: "
-						+ (guardado.isActivo() ? "activo" : "inactivo"));
+				new Cambios()
+						.addForzado("Nombre", null, guardado.getNombre())
+						.addForzado("Categoría", null, guardado.getCategoria())
+						.addForzado("Descripción", null, guardado.getDescripcion())
+						.addForzado("Estado", null, guardado.isActivo() ? "Activo" : "Inactivo")
+						.toString());
 		return ServicioMapper.toDetalleDTO(guardado);
 	}
 
@@ -115,12 +120,25 @@ public class ServicioService {
 	public ServicioDetalleDTO actualizar(Long id, ServicioRequest request) {
 		validarUnico(request, id);
 		Servicio servicio = obtener(id);
+
+		String nombreAnterior = servicio.getNombre();
+		String categoriaAnterior = servicio.getCategoria();
+		String descripcionAnterior = servicio.getDescripcion();
+		boolean activoAnterior = servicio.isActivo();
+
 		ServicioMapper.aplicar(servicio, request);
 		Servicio guardado = servicioRepository.save(servicio);
-		notificar("Servicio actualizado: " + guardado.getNombre(),
+
+		String detalle = new Cambios()
+				.add("Nombre", nombreAnterior, guardado.getNombre())
+				.add("Categoría", categoriaAnterior, guardado.getCategoria())
+				.add("Descripción", descripcionAnterior, guardado.getDescripcion())
+				.add("Estado", activoAnterior ? "Activo" : "Inactivo", guardado.isActivo() ? "Activo" : "Inactivo")
+				.toString();
+
+		notificar(guardado.getId(), "ACTUALIZADO", "Servicio actualizado: " + guardado.getNombre(),
 				"Se actualizó el servicio " + guardado.getNombre() + " (" + guardado.getCategoria() + ").",
-				"Categoría: " + guardado.getCategoria() + " · Estado: "
-						+ (guardado.isActivo() ? "activo" : "inactivo"));
+				detalle.isBlank() ? "No se detectaron cambios visibles." : detalle);
 		return ServicioMapper.toDetalleDTO(guardado);
 	}
 
@@ -136,7 +154,7 @@ public class ServicioService {
 		try {
 			servicioRepository.delete(servicio);
 			servicioRepository.flush();
-			notificar("Servicio eliminado: " + nombre,
+			notificar(id, "ELIMINADO", "Servicio eliminado: " + nombre,
 					"Se eliminó el servicio " + nombre + " (" + categoria + ").",
 					"Categoría: " + categoria);
 		}
@@ -149,6 +167,14 @@ public class ServicioService {
 	private void notificar(String titulo, String mensaje, String detalle) {
 		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
 				NotificacionService.TIPO_CATALOGO, "/catalogo",
+				notificacionService.actorActual(), detalle);
+	}
+
+	/** Variante que abre y resalta el servicio exacto en el catalogo. */
+	private void notificar(Long id, String accion, String titulo, String mensaje, String detalle) {
+		String enlace = "/catalogo?destacar=" + id + "&accion=" + accion + "&vista=servicios";
+		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
+				NotificacionService.TIPO_CATALOGO, enlace,
 				notificacionService.actorActual(), detalle);
 	}
 

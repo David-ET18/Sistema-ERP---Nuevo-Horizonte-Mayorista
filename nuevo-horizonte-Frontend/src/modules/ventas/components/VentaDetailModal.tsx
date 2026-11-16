@@ -5,24 +5,39 @@ import { cambiarEstadoVenta, detalleVenta } from '../services/ventaService'
 import { ESTADOS_VENTA, formatFechaHora, formatMonto } from '../utils'
 import { extractErrorMessage } from '@/api/http'
 import EstadoBadge from './EstadoBadge'
+import EstadoStepper from './EstadoStepper'
 import { IconX } from '@/components/icons'
 import ModalMarca from '@/components/ModalMarca'
+import { AvisoCambioCard } from '@/components/AvisoCambio'
+import ValorCambiante from '@/components/ValorCambiante'
+import {
+  descripcionAfectada,
+  esAccionNegativa,
+  resaltadoDeCampo,
+  valorAnteriorDeCampo,
+} from '@/modules/notificaciones/utils/cambio'
+import type { ContextoCambio, ResaltadoCampo } from '@/modules/notificaciones/utils/cambio'
 import { useToastStore } from '@/store/toastStore'
 
 interface Props {
   id: number
   onClose: () => void
-  onEstadoCambiado: () => Promise<void>
+  onEstadoCambiado: (estado: EstadoVenta) => Promise<void>
   puedeEditar: boolean
+  /** Contexto de la notificación cuando se llega desde un aviso. */
+  cambio?: ContextoCambio | null
 }
 
-export default function VentaDetailModal({ id, onClose, onEstadoCambiado, puedeEditar }: Props) {
+export default function VentaDetailModal({ id, onClose, onEstadoCambiado, puedeEditar, cambio = null }: Props) {
   const [detalle, setDetalle] = useState<Venta | null>(null)
   const [nuevoEstado, setNuevoEstado] = useState<EstadoVenta>('CONFIRMADA')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const toast = useToastStore((s) => s.show)
+
+  const negativo = cambio ? esAccionNegativa(cambio.accion) : false
+  const referencia = cambio ? descripcionAfectada(cambio) : null
 
   async function cargar() {
     try {
@@ -31,7 +46,8 @@ export default function VentaDetailModal({ id, onClose, onEstadoCambiado, puedeE
       setNuevoEstado(data.estado)
       setError(null)
     } catch (err) {
-      setError(extractErrorMessage(err))
+      // En una anulación el registro puede no estar disponible: el aviso rojo lo explica.
+      if (!negativo) setError(extractErrorMessage(err))
     }
   }
 
@@ -47,7 +63,7 @@ export default function VentaDetailModal({ id, onClose, onEstadoCambiado, puedeE
     try {
       await cambiarEstadoVenta(detalle.id, nuevoEstado)
       await cargar()
-      await onEstadoCambiado()
+      await onEstadoCambiado(nuevoEstado)
       toast('Estado de la venta actualizado', 'success')
     } catch (err) {
       setError(extractErrorMessage(err))
@@ -57,7 +73,15 @@ export default function VentaDetailModal({ id, onClose, onEstadoCambiado, puedeE
     }
   }
 
-  if (!detalle && !error) {
+  function marca(etiqueta: string) {
+    if (!cambio) return { resaltado: null as ResaltadoCampo | null, anterior: null as string | null }
+    return {
+      resaltado: resaltadoDeCampo(cambio, etiqueta),
+      anterior: valorAnteriorDeCampo(cambio, etiqueta),
+    }
+  }
+
+  if (!detalle && !error && !negativo) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45">
         <div className="rounded-xl bg-white p-6">
@@ -81,8 +105,27 @@ export default function VentaDetailModal({ id, onClose, onEstadoCambiado, puedeE
         </div>
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <h3 className="text-lg font-semibold">{detalle?.numero}</h3>
-            {detalle && <EstadoBadge estado={detalle.estado} />}
+            <h3 className="text-lg font-semibold">
+              {detalle?.numero ?? (negativo ? 'Venta eliminada' : 'Venta')}
+            </h3>
+            {detalle && (
+              <span
+                className={`inline-flex rounded-full transition-shadow ${
+                  marca('Estado').resaltado === 'actualizado'
+                    ? 'ring-2 ring-amber-400 ring-offset-2'
+                    : marca('Estado').resaltado === 'eliminado'
+                      ? 'ring-2 ring-red-400 ring-offset-2'
+                      : ''
+                }`}
+                title={
+                  marca('Estado').anterior
+                    ? `Antes: ${marca('Estado').anterior} · Ahora: ${detalle.estado}`
+                    : undefined
+                }
+              >
+                <EstadoBadge estado={detalle.estado} />
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -94,15 +137,34 @@ export default function VentaDetailModal({ id, onClose, onEstadoCambiado, puedeE
           </button>
         </div>
 
+        {detalle && <EstadoStepper estado={detalle.estado} />}
+
+        {cambio && <AvisoCambioCard contexto={cambio} />}
+
+        {negativo && !detalle && (
+          <div className="aviso-cambio-rojo flex flex-col gap-1.5 rounded-xl border border-red-300 bg-red-50/80 px-4 py-4">
+            <p className="text-[13px] font-semibold text-red-800">Esta venta ya no está disponible</p>
+            <p className="text-[12px] leading-relaxed text-red-700/85">
+              El aviso corresponde a una anulación o rechazo. El registro se conserva en el historial
+              del módulo para no perder trazabilidad.
+            </p>
+            {referencia && (
+              <p className="aviso-campo-eliminado mt-1 inline-flex w-fit items-center rounded-md px-2 py-1 text-[12.5px] font-semibold">
+                {referencia}
+              </p>
+            )}
+          </div>
+        )}
+
         {error && <p className="text-[13px] text-red-700">{error}</p>}
 
         {detalle && (
           <>
             <div className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border border-gray-100 bg-gray-50 p-4 text-sm">
-              <InfoRow etiqueta="Agencia" valor={detalle.agencia} />
+              <InfoRow etiqueta="Agencia" valor={detalle.agencia} {...marca('Agencia')} />
               <InfoRow etiqueta="RUC" valor={detalle.rucAgencia || '-'} />
               <InfoRow etiqueta="Cotización" valor={detalle.cotizacionNumero || '-'} />
-              <InfoRow etiqueta="Producto" valor={detalle.producto || '-'} />
+              <InfoRow etiqueta="Producto" valor={detalle.producto || '-'} {...marca('Producto')} />
               <InfoRow etiqueta="Tarifa" valor={detalle.tarifa || '-'} />
               <InfoRow etiqueta="Fecha de venta" valor={formatFechaHora(detalle.fechaVenta)} />
               <InfoRow etiqueta="Culminada" valor={formatFechaHora(detalle.fechaCulminada)} />
@@ -203,11 +265,35 @@ export default function VentaDetailModal({ id, onClose, onEstadoCambiado, puedeE
   )
 }
 
-function InfoRow({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+function InfoRow({
+  etiqueta,
+  valor,
+  resaltado,
+  anterior,
+}: {
+  etiqueta: string
+  valor: string
+  resaltado?: ResaltadoCampo | null
+  anterior?: string | null
+}) {
+  const alternar = Boolean(resaltado && anterior && anterior !== valor)
+
   return (
-    <p className="flex flex-col">
+    <p
+      className={`flex flex-col rounded-lg px-1.5 py-1 transition-colors ${
+        resaltado === 'creado'
+          ? 'detalle-fila-creado'
+          : resaltado === 'actualizado'
+            ? 'detalle-fila-actualizado'
+            : resaltado === 'eliminado'
+              ? 'detalle-fila-eliminado'
+              : ''
+      }`}
+    >
       <span className="text-[11px] uppercase tracking-wide text-gray-400">{etiqueta}</span>
-      <span className="font-medium capitalize text-gray-800">{valor}</span>
+      <span className="font-medium capitalize text-gray-800">
+        {alternar ? <ValorCambiante valor={valor} anterior={anterior ?? ''} /> : valor}
+      </span>
     </p>
   )
 }

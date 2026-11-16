@@ -1,6 +1,7 @@
 package com.example.demo.modulos.cotizaciones.controller;
 
 import com.example.demo.modulos.gestionAgencias.dto.AgenciaDTO;
+import com.example.demo.modulos.paquetes.dto.PaqueteDTO;
 import com.example.demo.modulos.cotizaciones.dto.CambioEstadoRequest;
 import com.example.demo.modulos.cotizaciones.dto.CotizacionDTO;
 import com.example.demo.modulos.cotizaciones.dto.CotizacionRequest;
@@ -90,6 +91,11 @@ public class CotizacionController {
 	@GetMapping("/referencias/tarifas")
 	public List<TarifaDTO> tarifasVigentes() {
 		return cotizacionService.tarifasVigentes();
+	}
+
+	@GetMapping("/referencias/paquetes")
+	public List<PaqueteDTO> paquetes() {
+		return cotizacionService.paquetes();
 	}
 
 	private LocalDateTime normalizarDesde(LocalDate desde) {

@@ -62,6 +62,10 @@ export async function marcarNotificacionLeida(id: number): Promise<void> {
   await http.patch(ENDPOINTS.notificaciones.marcarUna(id))
 }
 
+export async function marcarNotificacionNoLeida(id: number): Promise<void> {
+  await http.patch(ENDPOINTS.notificaciones.marcarUnaNoLeida(id))
+}
+
 export async function marcarTodasNotificacionesLeidas(): Promise<number> {
   const { data } = await http.post<{ actualizadas: number }>(ENDPOINTS.notificaciones.marcarTodas)
   return data.actualizadas

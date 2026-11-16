@@ -19,16 +19,29 @@ import {
 } from '../services/ventaService'
 import { ESTADOS_VENTA, estadoInfo, formatDateDDMMYYYY, formatMonto } from '../utils'
 import { extractErrorMessage } from '@/api/http'
+import Confetti from '@/components/Confetti'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import CountUp from '@/components/CountUp'
+import DensityToggle from '@/components/DensityToggle'
+import EmptyState from '@/components/EmptyState'
+import PageHeader from '@/components/PageHeader'
+import TableSkeleton from '@/components/TableSkeleton'
+import { useTableDensity } from '@/hooks/useTableDensity'
 import { useToastStore } from '@/store/toastStore'
 import {
   canCreateModule,
   canDeleteModule,
   canUpdateModule,
 } from '@/modules/gestion-usuarios-roles-permisos/utils/permissions'
-import EstadoBadge from '../components/EstadoBadge'
+import EstadoStepper from '../components/EstadoStepper'
 import VentaFormModal from '../components/VentaFormModal'
 import VentaDetailModal from '../components/VentaDetailModal'
+import {
+  cambioDelDetalle,
+  useAbrirDestacado,
+  useDesplazarAFila,
+  useDestacarCambio,
+} from '@/modules/notificaciones/hooks/useDestacarCambio'
 import {
   IconBriefcase,
   IconCalendar,
@@ -52,6 +65,18 @@ const FILTROS_INICIALES: FiltrosVentas = {
 }
 
 const TAMANOS_PAGINA = [5, 10, 25, 50]
+const CLAVE_PRIMERA_VENTA = 'nh-confeti-primera-venta'
+
+/** El confeti se muestra una sola vez en el navegador, al confirmar la primera venta. */
+function esPrimeraVentaConfirmada(): boolean {
+  try {
+    if (window.localStorage.getItem(CLAVE_PRIMERA_VENTA)) return false
+    window.localStorage.setItem(CLAVE_PRIMERA_VENTA, '1')
+    return true
+  } catch {
+    return false
+  }
+}
 
 export default function VentasPage() {
   const [filtros, setFiltros] = useState<FiltrosVentas>(FILTROS_INICIALES)
@@ -67,9 +92,16 @@ export default function VentasPage() {
   const [detalleId, setDetalleId] = useState<number | null>(null)
   const [aAnular, setAAnular] = useState<VentaLista | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [confeti, setConfeti] = useState(false)
+  const { densidad, setDensidad } = useTableDensity()
   const puedeCrear = canCreateModule('ventas')
   const puedeEditar = canUpdateModule('ventas')
   const puedeEliminar = canDeleteModule('ventas')
+
+  // Notificación → abrir la vista previa (ojo) de la venta exacta.
+  const { contexto: contextoCambio, claseFila } = useDestacarCambio()
+  useAbrirDestacado(contextoCambio.id, setDetalleId)
+  useDesplazarAFila(contextoCambio.id, Boolean(data))
 
   const toast = useToastStore((s) => s.show)
 
@@ -138,6 +170,7 @@ export default function VentasPage() {
       await cambiarEstadoVenta(id, estado)
       recargar(false)
       toast(`Venta actualizada a "${estadoInfo(estado).etiqueta}"`, 'success')
+      if (estado === 'CONFIRMADA' && esPrimeraVentaConfirmada()) setConfeti(true)
     } catch (err) {
       setError(extractErrorMessage(err))
       toast(`No se pudo actualizar el estado: ${extractErrorMessage(err)}`, 'error')
@@ -155,8 +188,9 @@ export default function VentasPage() {
     }
   }
 
-  async function refrescarDespuesDeCambio() {
+  async function refrescarDespuesDeCambio(estado: EstadoVenta) {
     recargar(false)
+    if (estado === 'CONFIRMADA' && esPrimeraVentaConfirmada()) setConfeti(true)
   }
 
   const desde = data ? data.number * data.size + 1 : 0
@@ -166,18 +200,21 @@ export default function VentasPage() {
     {
       etiqueta: 'Ventas del mes',
       valor: kpis?.ventasMes ?? 0,
+      esMonto: false,
       colorIcono: 'bg-blue-100 text-blue-600',
       Icon: IconBriefcase,
     },
     {
       etiqueta: 'Monto total vendido',
-      valor: formatMonto(kpis?.montoVendidoMes ?? 0),
+      valor: kpis?.montoVendidoMes ?? 0,
+      esMonto: true,
       colorIcono: 'bg-emerald-100 text-emerald-600',
       Icon: IconMoney,
     },
     {
       etiqueta: 'Pagos pendientes',
       valor: kpis?.pagosPendientes ?? 0,
+      esMonto: false,
       colorIcono: 'bg-amber-100 text-amber-600',
       Icon: IconClock,
     },
@@ -185,21 +222,22 @@ export default function VentasPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <div>
-        <h2 className="text-xl font-semibold text-gray-900">Gestión de Ventas</h2>
-        <p className="mt-1 text-sm text-gray-500">
-          Registra y consulta las ventas confirmadas a partir de cotizaciones cerradas
-        </p>
-      </div>
+      <PageHeader
+        title="Gestión de Ventas"
+        description="Registra y consulta las ventas confirmadas a partir de cotizaciones cerradas"
+        breadcrumb={[{ label: 'Inicio', to: '/' }, { label: 'Ventas' }]}
+      />
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {cards.map((card) => (
           <div key={card.etiqueta} className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-sm">
             <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${card.colorIcono}`}>
               <card.Icon width={22} height={22} />
             </div>
             <div>
-              <p className="text-2xl font-bold text-gray-900">{card.valor}</p>
+              <p className="text-2xl font-bold text-gray-900">
+                <CountUp value={card.valor} format={card.esMonto ? formatMonto : undefined} />
+              </p>
               <p className="text-[13px] text-gray-500">{card.etiqueta}</p>
             </div>
           </div>
@@ -308,8 +346,12 @@ export default function VentasPage() {
       {error && <p className="text-[13px] text-red-700">{error}</p>}
 
       <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="max-h-[calc(100vh-13rem)] overflow-auto">
+          <table
+            className={`tabla-datos tabla-sticky tabla-zebra tabla-filas w-full text-sm ${
+              densidad === 'compacta' ? 'tabla-compacta' : ''
+            }`}
+          >
             <thead>
               <tr className="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-gray-500">
                 <th className="px-4 py-3 font-semibold">Venta</th>
@@ -327,7 +369,11 @@ export default function VentasPage() {
             <tbody>
               {!loading &&
                 data?.content.map((v) => (
-                  <tr key={v.id} className="border-t border-gray-100 hover:bg-gray-50/60">
+                  <tr
+                    key={v.id}
+                    data-notif-id={v.id}
+                    className={`animate-fade-up border-t border-gray-100 ${claseFila(v.id)}`}
+                  >
                     <td className="px-4 py-3 font-medium text-gray-900">{v.numero}</td>
                     <td className="px-4 py-3 text-gray-700">{v.agencia}</td>
                     <td className="px-4 py-3 text-gray-700">{v.producto}</td>
@@ -336,7 +382,7 @@ export default function VentasPage() {
                     <td className="px-4 py-3 text-right font-medium text-emerald-600">{formatMonto(v.comision)}</td>
                     <td className="px-4 py-3 text-right text-gray-600">{formatMonto(v.igv)}</td>
                     <td className="px-4 py-3">
-                      <EstadoBadge estado={v.estado} />
+                      <EstadoStepper estado={v.estado} compact />
                     </td>
                     <td className="px-4 py-3 text-gray-600">{formatDateDDMMYYYY(v.fechaVenta)}</td>
                     <td className="px-4 py-3">
@@ -389,17 +435,16 @@ export default function VentasPage() {
                     </td>
                   </tr>
                 ))}
-              {loading && (
-                <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-sm text-gray-400">
-                    Cargando ventas...
-                  </td>
-                </tr>
-              )}
+              {loading && <TableSkeleton rows={6} columns={10} />}
               {!loading && (data?.content.length ?? 0) === 0 && (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-sm text-gray-400">
-                    No hay ventas que coincidan con los filtros
+                  <td colSpan={10} className="px-4">
+                    <EmptyState
+                      compact
+                      icon={<IconBriefcase width={20} height={20} />}
+                      title="No hay ventas que coincidan con los filtros"
+                      description="Registra una venta o ajusta el rango de fechas y el estado para ver resultados."
+                    />
                   </td>
                 </tr>
               )}
@@ -413,6 +458,7 @@ export default function VentasPage() {
               Mostrando {desde}–{hasta} de {data?.totalElements} ventas
             </p>
             <div className="flex items-center gap-3">
+              <DensityToggle value={densidad} onChange={setDensidad} />
               <label className="flex items-center gap-2 text-[13px] text-gray-500">
                 <span>Filas</span>
                 <select
@@ -480,6 +526,7 @@ export default function VentasPage() {
           onClose={() => setDetalleId(null)}
           onEstadoCambiado={refrescarDespuesDeCambio}
           puedeEditar={puedeEditar}
+          cambio={cambioDelDetalle(contextoCambio, detalleId)}
         />
       )}
 
@@ -499,6 +546,8 @@ export default function VentasPage() {
         }}
         onCancel={() => setAAnular(null)}
       />
+
+      <Confetti show={confeti} onDone={() => setConfeti(false)} />
     </section>
   )
 }

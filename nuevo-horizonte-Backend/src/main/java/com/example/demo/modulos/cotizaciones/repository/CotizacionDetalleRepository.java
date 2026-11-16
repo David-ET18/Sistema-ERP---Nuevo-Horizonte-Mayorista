@@ -12,4 +12,7 @@ public interface CotizacionDetalleRepository extends JpaRepository<CotizacionDet
 
 	/** Consumido por TarifaService para decidir si una tarifa se puede borrar o solo vencer. */
 	boolean existsByTarifaId(Long tarifaId);
+
+	/** Consumido por PromocionService para no borrar una promocion ya aplicada. */
+	boolean existsByIdPromocion(Long idPromocion);
 }

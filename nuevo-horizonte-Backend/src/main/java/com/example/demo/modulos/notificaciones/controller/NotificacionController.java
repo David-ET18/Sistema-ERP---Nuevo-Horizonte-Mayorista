@@ -83,6 +83,12 @@ public class NotificacionController {
 		return ResponseEntity.noContent().build();
 	}
 
+	@PatchMapping("/{id}/no-leida")
+	public ResponseEntity<Void> marcarUnaNoLeida(@PathVariable Long id) {
+		notificacionService.marcarUnaNoLeida(id);
+		return ResponseEntity.noContent().build();
+	}
+
 	@PostMapping("/marcar-todas")
 	public ResponseEntity<Map<String, Integer>> marcarTodas() {
 		return ResponseEntity.ok(Map.of("actualizadas", notificacionService.marcarTodas()));

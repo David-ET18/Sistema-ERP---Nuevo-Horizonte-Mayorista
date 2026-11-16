@@ -1,11 +1,11 @@
 package com.example.demo.modulos.ventas.controller;
 
 import com.example.demo.modulos.gestionAgencias.dto.AgenciaDTO;
+import com.example.demo.modulos.paquetes.dto.PaqueteDTO;
 import com.example.demo.modulos.tarifas.dto.TarifaDTO;
 import com.example.demo.modulos.ventas.dto.CambioEstadoVentaRequest;
 import com.example.demo.modulos.ventas.dto.CotizacionVentaRefDTO;
 import com.example.demo.modulos.ventas.dto.KpiVentasDTO;
-import com.example.demo.modulos.ventas.dto.PaqueteDTO;
 import com.example.demo.modulos.ventas.dto.VentaDTO;
 import com.example.demo.modulos.ventas.dto.VentaListaDTO;
 import com.example.demo.modulos.ventas.dto.VentaRequest;

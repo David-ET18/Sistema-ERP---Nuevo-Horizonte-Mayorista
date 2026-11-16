@@ -12,5 +12,19 @@ public record TarifaDTO(
 		BigDecimal precio,
 		String moneda,
 		LocalDate fechaDesde,
-		LocalDate fechaHasta) {
+		LocalDate fechaHasta,
+		Long promocionId,
+		String promocionNombre,
+		BigDecimal descuentoPorcentaje,
+		BigDecimal precioFinal) {
+
+	/**
+	 * Compatibilidad con el mapeo sin promocion: si no hay descuento, el precio
+	 * final coincide con el precio de la tarifa.
+	 */
+	public TarifaDTO(Long id, String servicio, String destino, Long destinoId, String proveedor,
+			BigDecimal precio, String moneda, LocalDate fechaDesde, LocalDate fechaHasta) {
+		this(id, servicio, destino, destinoId, proveedor, precio, moneda, fechaDesde, fechaHasta,
+				null, null, null, precio);
+	}
 }

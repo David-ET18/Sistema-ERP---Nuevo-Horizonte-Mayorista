@@ -234,7 +234,8 @@ export default function MarketingPage() {
 
       {!loading && (data?.content.length ?? 0) > 0 && (
         <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="tabla-datos tabla-zebra tabla-filas w-full text-left text-sm">
             <thead>
               <tr className="border-b border-gray-100 text-[12px] uppercase tracking-wide text-gray-400">
                 <th className="px-4 py-3 font-medium">Material</th>
@@ -248,7 +249,7 @@ export default function MarketingPage() {
             <tbody>
               {data?.content.map((publicacion) => (
                 <tr key={publicacion.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/60">
-                  <td className="px-4 py-3 text-gray-800">{extracto(publicacion.textoOriginal)}</td>
+                  <td className="celda-multilinea px-4 py-3 text-gray-800">{extracto(publicacion.textoOriginal)}</td>
                   <td className="px-4 py-3">
                     <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-medium text-sky-700">
                       {CANAL_LABEL[publicacion.canal] ?? publicacion.canal}
@@ -280,6 +281,7 @@ export default function MarketingPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

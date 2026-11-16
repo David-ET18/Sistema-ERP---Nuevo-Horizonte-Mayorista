@@ -8,5 +8,6 @@ export const ENDPOINTS = {
     marcarTodas: '/notificaciones/marcar-todas',
     byId: (id: number) => `/notificaciones/${id}`,
     marcarUna: (id: number) => `/notificaciones/${id}/leida`,
+    marcarUnaNoLeida: (id: number) => `/notificaciones/${id}/no-leida`,
   },
 } as const

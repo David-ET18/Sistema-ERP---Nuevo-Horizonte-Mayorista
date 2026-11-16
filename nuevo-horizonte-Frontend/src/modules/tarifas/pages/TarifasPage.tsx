@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import type {
   Destino,
@@ -25,6 +26,12 @@ import {
 } from '../services/tarifaService'
 import { extractErrorMessage } from '@/api/http'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import CountUp from '@/components/CountUp'
+import DensityToggle from '@/components/DensityToggle'
+import EmptyState from '@/components/EmptyState'
+import PageHeader from '@/components/PageHeader'
+import TableSkeleton from '@/components/TableSkeleton'
+import { useTableDensity } from '@/hooks/useTableDensity'
 import { useToastStore } from '@/store/toastStore'
 import {
   canCreateModule,
@@ -32,6 +39,7 @@ import {
   canUpdateModule,
 } from '@/modules/gestion-usuarios-roles-permisos/utils/permissions'
 import { formatDate } from '@/utils/format'
+import { esAccionNegativa, leerContextoCambio } from '@/modules/notificaciones/utils/cambio'
 import TarifaFormModal from '../components/TarifaFormModal'
 import TarifaDetalleModal from '../components/TarifaDetalleModal'
 import {
@@ -94,6 +102,29 @@ export default function TarifasPage() {
   const [detalleExpandido, setDetalleExpandido] = useState<Tarifa | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [exportando, setExportando] = useState<FormatoExportacionTarifas | null>(null)
+  const { densidad, setDensidad } = useTableDensity()
+
+  // Contexto que llega desde una notificación: resalta la tarifa y abre su
+  // vista previa para que el usuario vea exactamente qué cambió.
+  const [searchParams] = useSearchParams()
+  const contextoCambio = leerContextoCambio(searchParams)
+  const autoAbiertoRef = useRef(false)
+
+  useEffect(() => {
+    if (autoAbiertoRef.current || !contextoCambio.id) return
+    autoAbiertoRef.current = true
+    setDetalleId(contextoCambio.id)
+  }, [contextoCambio.id])
+
+  useEffect(() => {
+    if (!contextoCambio.id || !data) return
+    const fila = document.querySelector<HTMLElement>(`[data-notif-id="${contextoCambio.id}"]`)
+    if (!fila) return
+    const temporizador = window.setTimeout(() => {
+      fila.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 240)
+    return () => window.clearTimeout(temporizador)
+  }, [contextoCambio.id, data])
 
   const puedeCrear = canCreateModule(MODULO)
   const puedeEditar = canUpdateModule(MODULO)
@@ -217,19 +248,22 @@ export default function TarifasPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <div>
-        <h2 className="text-xl font-semibold text-gray-900">Gestión de Tarifas</h2>
-        <p className="mt-1 text-sm text-gray-500">Controla precios, vigencias y actualizaciones de los proveedores</p>
-      </div>
+      <PageHeader
+        title="Gestión de Tarifas"
+        description="Controla precios, vigencias y actualizaciones de los proveedores"
+        breadcrumb={[{ label: 'Inicio', to: '/' }, { label: 'Tarifas' }]}
+      />
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {cards.map((card) => (
           <div key={card.etiqueta} className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-sm">
             <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${card.color}`}>
               <card.Icon />
             </div>
             <div>
-              <p className="text-2xl font-bold text-gray-900">{card.valor}</p>
+              <p className="text-2xl font-bold text-gray-900">
+                <CountUp value={card.valor} />
+              </p>
               <p className="text-[13px] text-gray-500">{card.etiqueta}</p>
             </div>
           </div>
@@ -360,8 +394,12 @@ export default function TarifasPage() {
       {error && <p className="text-[13px] text-red-700">{error}</p>}
 
       <div className="overflow-hidden rounded-xl bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="max-h-[calc(100vh-13rem)] overflow-auto">
+          <table
+            className={`tabla-datos tabla-sticky tabla-zebra tabla-filas w-full text-sm ${
+              densidad === 'compacta' ? 'tabla-compacta' : ''
+            }`}
+          >
             <thead>
               <tr className="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-gray-500">
                 <th className="w-8 px-4 py-3" />
@@ -379,7 +417,18 @@ export default function TarifasPage() {
               {!loading &&
                 data?.content.map((t) => (
                   <Fragment key={t.id}>
-                    <tr className="border-t border-gray-100 hover:bg-gray-50/60">
+                    <tr
+                      data-notif-id={t.id}
+                      className={`animate-fade-up border-t border-gray-100 ${
+                        contextoCambio.id === t.id
+                          ? esAccionNegativa(contextoCambio.accion)
+                            ? 'fila-foco-rojo'
+                            : contextoCambio.accion === 'ACTUALIZADO'
+                              ? 'fila-foco-amarillo'
+                              : 'fila-foco-verde'
+                          : ''
+                      }`}
+                    >
                       <td className="px-4 py-3">
                         <button
                           type="button"
@@ -395,7 +444,13 @@ export default function TarifasPage() {
                       <td className="px-4 py-3 font-medium text-gray-900">{t.proveedor}</td>
                       <td className="px-4 py-3 text-gray-700">{t.servicio}</td>
                       <td className="px-4 py-3 text-gray-700">{t.destino}</td>
-                      <td className="px-4 py-3 text-gray-700">
+                      <td
+                        className={`px-4 py-3 text-gray-700 ${
+                          contextoCambio.id === t.id && contextoCambio.accion === 'ACTUALIZADO'
+                            ? 'precio-cambio-amarillo font-semibold text-amber-800'
+                            : ''
+                        }`}
+                      >
                         {t.moneda} {t.precio.toFixed(2)}
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-500">
@@ -403,10 +458,11 @@ export default function TarifasPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors duration-300 ${
                             ESTADO_ESTILOS[t.estado] ?? 'bg-gray-100 text-gray-500'
-                          }`}
+                          } ${t.estado === 'POR_VENCER' ? 'animate-pulse-amber ring-1 ring-amber-400/40' : ''}`}
                         >
+                          {t.estado === 'POR_VENCER' && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
                           {ESTADO_LABEL[t.estado] ?? t.estado}
                         </span>
                       </td>
@@ -494,17 +550,24 @@ onClick={() => setAEliminar(t)}
                   </Fragment>
                 ))}
 
-              {loading && (
-                <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-gray-400">
-                    Cargando tarifas...
-                  </td>
-                </tr>
-              )}
+              {loading && <TableSkeleton rows={5} columns={9} />}
               {!loading && (data?.content.length ?? 0) === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-gray-400">
-                    No hay tarifas que coincidan con los filtros
+                  <td colSpan={9} className="px-4">
+                    <EmptyState
+                      compact
+                      icon={<IconMoney className="h-5 w-5" />}
+                      title={
+                        hayFiltros
+                          ? 'No hay tarifas que coincidan con los filtros'
+                          : 'Todavía no hay tarifas registradas'
+                      }
+                      description={
+                        hayFiltros
+                          ? 'Ajusta los filtros de proveedor, destino o vigencia para encontrar lo que buscas.'
+                          : 'Registra la primera tarifa de un proveedor para poder cotizar y vender.'
+                      }
+                    />
                   </td>
                 </tr>
               )}
@@ -518,6 +581,7 @@ onClick={() => setAEliminar(t)}
               Mostrando {desde}–{hasta} de {data?.totalElements} tarifas
             </p>
             <div className="flex items-center gap-3">
+              <DensityToggle value={densidad} onChange={setDensidad} />
               <label className="flex items-center gap-2 text-[13px] text-gray-500">
                 <span>Filas</span>
                 <select
@@ -580,7 +644,11 @@ onClick={() => setAEliminar(t)}
       )}
 
       {detalleId !== null && (
-        <TarifaDetalleModal id={detalleId} onClose={() => setDetalleId(null)} />
+        <TarifaDetalleModal
+          id={detalleId}
+          cambio={contextoCambio.id === detalleId ? contextoCambio : null}
+          onClose={() => setDetalleId(null)}
+        />
       )}
 
       <ConfirmDialog

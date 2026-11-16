@@ -66,7 +66,20 @@ public class RolService {
 		rol.setFechaActualizacion(LocalDateTime.now());
 
 		cargarPermisos(rol, request);
-		return RolMapper.toDTO(rolRepository.save(rol));
+		Rol guardado = rolRepository.save(rol);
+		List<String> modulos = guardado.getRolPermisos().stream()
+				.map(RolPermiso::getModulo)
+				.sorted()
+				.toList();
+		notificacionService.crearParaUsuariosActivos(
+				"Nuevo rol creado",
+				"Se creó el rol \u00AB" + guardado.getNombre() + "\u00BB.",
+				NotificacionService.TIPO_ROL,
+				"/gestion-usuarios-roles-permisos/roles",
+				notificacionService.actorActual(),
+				"Rol: " + guardado.getNombre()
+						+ " · Módulos: " + (modulos.isEmpty() ? "ninguno" : String.join(", ", modulos)));
+		return RolMapper.toDTO(guardado);
 	}
 
 	@Transactional

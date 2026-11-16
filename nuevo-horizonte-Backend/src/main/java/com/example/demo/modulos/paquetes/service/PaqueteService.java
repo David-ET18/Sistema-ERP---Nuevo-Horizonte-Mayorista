@@ -26,6 +26,7 @@ import com.example.demo.modulos.paquetes.dto.PaqueteRequest;
 import com.example.demo.modulos.paquetes.entity.Paquete;
 import com.example.demo.modulos.paquetes.mapper.PaqueteMapper;
 import com.example.demo.modulos.paquetes.repository.PaqueteRepository;
+import com.example.demo.util.Cambios;
 import com.example.demo.util.Specifications;
 
 import jakarta.persistence.criteria.Predicate;
@@ -111,9 +112,19 @@ public class PaqueteService {
 		PaqueteMapper.aplicar(paquete, request, resolverDestino(request.destinoId()));
 		sincronizarHijos(paquete, request);
 		Paquete guardado = paqueteRepository.save(paquete);
-		notificar("Nuevo paquete: " + guardado.getNombre(),
-				"Se creó el paquete " + guardado.getNombre() + ".",
-				"Categoría: " + guardado.getCategoria() + " · Estado: " + guardado.getEstado());
+		String detalle = new Cambios()
+				.addForzado("Destino", null, guardado.getDestino() != null ? guardado.getDestino().getNombre() : null)
+				.addForzado("Categoría", null, guardado.getCategoria())
+				.addForzado("Duración", null, guardado.getDuracionTexto())
+				.addForzado("Precio desde", null, Cambios.precio(guardado.getMoneda(), guardado.getPrecioDesde()))
+				.addForzado("Estado", null, guardado.getEstado())
+				.addForzado("Destacado", null, guardado.isDestacado())
+				.addForzado("Inicio de viaje", null, guardado.getFechaInicioViaje())
+				.addForzado("Fin de viaje", null, guardado.getFechaFinViaje())
+				.addForzado("Cierre de venta", null, guardado.getFechaCierreVenta())
+				.toString();
+		notificar(guardado.getId(), "CREADO", "Nuevo paquete: " + guardado.getNombre(),
+				"Se creó el paquete " + guardado.getNombre() + ".", detalle);
 		return PaqueteMapper.toDetalleDTO(guardado);
 	}
 
@@ -121,12 +132,40 @@ public class PaqueteService {
 	public PaqueteDetalleDTO actualizar(Long id, PaqueteRequest request) {
 		validarNombre(request.nombre(), id);
 		Paquete paquete = obtener(id);
+
+		// Se guardan los valores previos antes de aplicar el formulario para que
+		// el aviso pueda mostrar "antes" y "ahora" de cada campo modificado.
+		String nombreAnterior = paquete.getNombre();
+		String destinoAnterior = paquete.getDestino() != null ? paquete.getDestino().getNombre() : null;
+		String categoriaAnterior = paquete.getCategoria();
+		String duracionAnterior = paquete.getDuracionTexto();
+		String precioAnterior = Cambios.precio(paquete.getMoneda(), paquete.getPrecioDesde());
+		String estadoAnterior = paquete.getEstado();
+		boolean destacadoAnterior = paquete.isDestacado();
+		var inicioAnterior = paquete.getFechaInicioViaje();
+		var finAnterior = paquete.getFechaFinViaje();
+		var cierreAnterior = paquete.getFechaCierreVenta();
+
 		PaqueteMapper.aplicar(paquete, request, resolverDestino(request.destinoId()));
 		sincronizarHijos(paquete, request);
 		Paquete guardado = paqueteRepository.save(paquete);
-		notificar("Paquete actualizado: " + guardado.getNombre(),
+
+		String detalle = new Cambios()
+				.add("Nombre", nombreAnterior, guardado.getNombre())
+				.add("Destino", destinoAnterior, guardado.getDestino() != null ? guardado.getDestino().getNombre() : null)
+				.add("Categoría", categoriaAnterior, guardado.getCategoria())
+				.add("Duración", duracionAnterior, guardado.getDuracionTexto())
+				.add("Precio desde", precioAnterior, Cambios.precio(guardado.getMoneda(), guardado.getPrecioDesde()))
+				.add("Estado", estadoAnterior, guardado.getEstado())
+				.add("Destacado", destacadoAnterior, guardado.isDestacado())
+				.add("Inicio de viaje", inicioAnterior, guardado.getFechaInicioViaje())
+				.add("Fin de viaje", finAnterior, guardado.getFechaFinViaje())
+				.add("Cierre de venta", cierreAnterior, guardado.getFechaCierreVenta())
+				.toString();
+
+		notificar(guardado.getId(), "ACTUALIZADO", "Paquete actualizado: " + guardado.getNombre(),
 				"Se actualizaron los datos del paquete " + guardado.getNombre() + ".",
-				"Categoría: " + guardado.getCategoria() + " · Estado: " + guardado.getEstado());
+				detalle.isBlank() ? "No se detectaron cambios visibles." : detalle);
 		return PaqueteMapper.toDetalleDTO(guardado);
 	}
 
@@ -142,13 +181,13 @@ public class PaqueteService {
 		if (ventaRepository.existsByProductoId(id)) {
 			paquete.setEstado("INACTIVO");
 			paqueteRepository.save(paquete);
-			notificar("Paquete desactivado: " + nombre,
+			notificar(id, "NEGATIVO", "Paquete desactivado: " + nombre,
 					"El paquete " + nombre + " fue desactivado porque ya tiene ventas asociadas.",
 					"Estado: INACTIVO · Se conserva el historial de ventas.");
 			return;
 		}
 		paqueteRepository.delete(paquete);
-		notificar("Paquete eliminado: " + nombre,
+		notificar(id, "ELIMINADO", "Paquete eliminado: " + nombre,
 				"Se eliminó el paquete " + nombre + ".",
 				"El paquete no tenía ventas asociadas.");
 	}
@@ -156,6 +195,14 @@ public class PaqueteService {
 	private void notificar(String titulo, String mensaje, String detalle) {
 		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
 				NotificacionService.TIPO_PAQUETE, "/paquetes",
+				notificacionService.actorActual(), detalle);
+	}
+
+	/** Variante que abre y resalta el paquete exacto en el modulo. */
+	private void notificar(Long id, String accion, String titulo, String mensaje, String detalle) {
+		String enlace = "/paquetes?destacar=" + id + "&accion=" + accion;
+		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
+				NotificacionService.TIPO_PAQUETE, enlace,
 				notificacionService.actorActual(), detalle);
 	}
 

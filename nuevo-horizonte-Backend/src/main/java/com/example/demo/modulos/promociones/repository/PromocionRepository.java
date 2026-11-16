@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 public interface PromocionRepository extends JpaRepository<Promocion, Long> {
@@ -65,6 +66,21 @@ public interface PromocionRepository extends JpaRepository<Promocion, Long> {
 			@Param("estado") String estado,
 			@Param("hoy") LocalDate hoy,
 			Pageable pageable);
+
+	/**
+	 * Promociones activas y vigentes a la fecha indicada. Las consumen tarifas,
+	 * cotizaciones y ventas para resolver el descuento aplicable, de modo que
+	 * todos los modulos calculen el mismo precio final.
+	 */
+	@Query("""
+			SELECT p FROM Promocion p
+			LEFT JOIN FETCH p.servicio
+			WHERE p.activa = true
+				AND (p.fechaInicio IS NULL OR p.fechaInicio <= :fecha)
+				AND (p.fechaFin IS NULL OR p.fechaFin >= :fecha)
+			ORDER BY p.descuentoPorcentaje DESC
+			""")
+	List<Promocion> findVigentes(@Param("fecha") LocalDate fecha);
 
 	long countByActivaTrue();
 

@@ -11,6 +11,7 @@ import {
 } from '@/modules/notificaciones/services/notificacionService'
 import NotificacionDetallePanel from '@/modules/notificaciones/components/NotificacionDetallePanel'
 import { estiloTipo, tiempoRelativo } from '@/modules/notificaciones/utils/formato'
+import { accionModulo } from '@/modules/notificaciones/utils/resumen'
 import { useNotificacionesStore } from '@/store/notificacionesStore'
 import { useToastStore } from '@/store/toastStore'
 import { extractErrorMessage } from '@/api/http'
@@ -116,9 +117,10 @@ export default function NotificacionesModal({ onClose }: { onClose: () => void }
 
   function irAlModulo(notificacion: Notificacion) {
     setDetalle(null)
-    if (!notificacion.enlace) return
+    const destino = accionModulo(notificacion)?.ruta ?? notificacion.enlace
+    if (!destino) return
     onClose()
-    navigate(notificacion.enlace)
+    navigate(destino)
   }
 
   function verTodas() {
@@ -153,7 +155,9 @@ export default function NotificacionesModal({ onClose }: { onClose: () => void }
   const hayNoLeidas = notificaciones?.some((n) => !n.leida) ?? false
   const totalNoLeidas = notificaciones?.filter((n) => !n.leida).length ?? 0
 
-  const visibles = (notificaciones ?? []).filter((n) => pestana === 'todas' || !n.leida)
+  const visibles = (notificaciones ?? [])
+    .filter((n) => pestana === 'todas' || !n.leida)
+    .slice(0, 5)
   const grupos = visibles.reduce<{ titulo: string; items: Notificacion[] }[]>((acc, n) => {
     const titulo = grupoFecha(n.fechaCreacion)
     const ultimo = acc[acc.length - 1]
@@ -347,6 +351,9 @@ export default function NotificacionesModal({ onClose }: { onClose: () => void }
           {/* Pie */}
           {puedeVerPagina && (
             <div className="border-t border-gray-100 p-3">
+              <p className="mb-2 text-center text-[10.5px] font-medium text-gray-400">
+                Mostrando las 5 notificaciones más recientes
+              </p>
               <button
                 type="button"
                 onClick={verTodas}

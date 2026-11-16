@@ -204,7 +204,7 @@ export default function RolesPage() {
 
       <div className="relative overflow-hidden rounded-xl border border-gray-200/70 bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="tabla-datos tabla-zebra tabla-filas w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50/80 text-center text-[11px] uppercase tracking-wide text-gray-500">
                 <th className="px-4 py-3 text-left font-semibold">Rol</th>

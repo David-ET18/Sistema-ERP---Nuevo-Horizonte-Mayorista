@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import type { Destino, KpisCatalogo, Servicio } from '../types'
 import CatalogoTabla from '../components/CatalogoTabla'
+import { useDestacarCambio } from '@/modules/notificaciones/hooks/useDestacarCambio'
 import {
   actualizarDestino,
   actualizarServicio,
@@ -17,12 +19,21 @@ import {
 } from '../services/catalogoService'
 import { IconBriefcase, IconBuilding, IconCheckCircle } from '@/components/icons'
 import { NavCatalogoIcon } from '@/components/navIcons'
+import PageHeader from '@/components/PageHeader'
 
 type Pestana = 'destinos' | 'servicios'
 
 export default function CatalogoPage() {
-  const [pestana, setPestana] = useState<Pestana>('destinos')
+  const [searchParams] = useSearchParams()
+  const vista = searchParams.get('vista')
+  const [pestana, setPestana] = useState<Pestana>(vista === 'servicios' ? 'servicios' : 'destinos')
   const [kpis, setKpis] = useState<KpisCatalogo | null>(null)
+  const { contexto: contextoCambio } = useDestacarCambio()
+
+  // La notificación indica en `vista` si el aviso es de un servicio o destino.
+  useEffect(() => {
+    if (vista === 'servicios' || vista === 'destinos') setPestana(vista)
+  }, [vista])
 
   function cargarKpis() {
     kpisCatalogo().then(setKpis).catch(() => undefined)
@@ -62,26 +73,20 @@ export default function CatalogoPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      {/* Encabezado + KPIs comparten un mismo bloque relativo: la ilustracion se superpone
-          abarcando ambas secciones, asi puede ser grande sin empujar ninguna de las dos. */}
-      <div className="relative">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-            <NavCatalogoIcon className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900">Catálogo Base</h2>
-            <p className="mt-0.5 text-sm text-gray-500">
-              Administra los destinos y servicios que alimentan tarifas, paquetes y cotizaciones
-            </p>
-          </div>
-        </div>
+      <PageHeader
+        title="Catálogo Base"
+        description="Administra los destinos y servicios que alimentan tarifas, paquetes y cotizaciones"
+        breadcrumb={[{ label: 'Inicio', to: '/' }, { label: 'Catálogo' }]}
+        icon={<NavCatalogoIcon className="h-5 w-5" />}
+      />
 
-        <div className="mt-6 grid grid-cols-2 gap-4 sm:w-fit sm:grid-cols-[repeat(2,220px)]">
+      {/* KPIs + ilustracion decorativa comparten bloque relativo. */}
+      <div className="relative">
+        <div className="grid grid-cols-2 gap-4 sm:w-fit sm:grid-cols-[repeat(2,220px)]">
           {cards.map((card) => (
             <div
               key={card.etiqueta}
-              className="flex items-center gap-3.5 rounded-xl border border-gray-200/70 bg-white px-4 py-3.5 shadow-sm"
+              className="flex items-center gap-3.5 rounded-xl border border-gray-200/70 bg-white px-4 py-3.5 shadow-sm transition-shadow hover:shadow-md"
             >
               <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${card.color}`}>
                 <card.Icon className="h-5 w-5" />
@@ -95,12 +100,11 @@ export default function CatalogoPage() {
           ))}
         </div>
 
-        {/* Ilustracion decorativa: posicion absoluta, centrada en el alto combinado de las
-            dos secciones de arriba. No empuja ni el titulo ni la fila de KPIs. */}
+        {/* Ilustracion decorativa: no empuja el titulo ni la fila de KPIs. */}
         <img
           src="/brand/ilustracion-multitasking.svg"
           alt=""
-          className="pointer-events-none absolute right-16 top-1/2 hidden h-40 w-auto -translate-y-1/2 opacity-90 xl:block 2xl:h-48"
+          className="animate-float pointer-events-none absolute right-16 top-1/2 hidden h-32 w-auto -translate-y-1/2 opacity-90 xl:block 2xl:h-40"
         />
       </div>
 
@@ -148,6 +152,8 @@ export default function CatalogoPage() {
           }}
           eliminar={eliminarDestino}
           onCambio={cargarKpis}
+          destacarId={contextoCambio.id}
+          cambio={contextoCambio}
         />
       ) : (
         <CatalogoTabla<Servicio>
@@ -167,6 +173,8 @@ export default function CatalogoPage() {
           }}
           eliminar={eliminarServicio}
           onCambio={cargarKpis}
+          destacarId={contextoCambio.id}
+          cambio={contextoCambio}
         />
       )}
     </section>

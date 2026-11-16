@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+
 import type {
   Agencia,
   CotizacionVenta,
@@ -141,7 +142,7 @@ export default function VentaFormModal({ venta, onClose, onSaved }: Props) {
   const igvNum = Number(igv) || 0
   const total = montoNum + igvNum
 
-  const datosValidos = Boolean(agenciaId)
+  const datosValidos = Boolean(agenciaId) && (productoId || tarifaId)
 
   function igvSugerido(monto: number): string {
     return (Math.round(monto * TASA_IGV * 100) / 100).toFixed(2)
@@ -202,8 +203,8 @@ export default function VentaFormModal({ venta, onClose, onSaved }: Props) {
       setDanos('Selecciona la agencia')
       return
     }
-    if (!cotizacionId && !productoId && !tarifaId) {
-      setDanos('Vincula una cotización o selecciona producto/tarifa')
+    if (!productoId && !tarifaId) {
+      setDanos('Selecciona un producto (paquete) o una tarifa')
       return
     }
     setSaving(true)
@@ -227,7 +228,8 @@ export default function VentaFormModal({ venta, onClose, onSaved }: Props) {
     setCampo('cotizacionId', id)
     const c = cotizaciones.find((x) => String(x.id) === id)
     if (c) {
-      setCampo('agenciaId', String(agencias.find((a) => a.nombre === c.agencia)?.id ?? ''))
+      // Se usa el id de la agencia: buscar por nombre fallaba con agencias homonimas.
+      setCampo('agenciaId', String(c.agenciaId || ''))
       aplicarMonto(c.montoEstimado)
     }
   }
@@ -285,19 +287,33 @@ export default function VentaFormModal({ venta, onClose, onSaved }: Props) {
                   className={SECCION_CAMPO}
                   value={productoId}
                   onChange={(e) => {
-                    setCampo('productoId', e.target.value)
-                    if (e.target.value) setCampo('cotizacionId', '')
+                    const valor = e.target.value
+                    setCampo('productoId', valor)
+                    // NO limpiamos tarifaId: el usuario puede seleccionar ambos
+                    if (valor) {
+                      setCampo('cotizacionId', '')
+                      const paquete = productos.find((p) => String(p.id) === valor)
+                      aplicarMonto(paquete?.precioDesde ?? 0)
+                    }
                   }}
                 >
                   <option value="">Seleccionar paquete</option>
                   {productos.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nombre}
+                      {p.precioDesde != null
+                        ? ` · ${formatMonto(p.precioDesde)}${p.moneda ? ` ${p.moneda}` : ''}`
+                        : ''}
                     </option>
                   ))}
                 </select>
-                {productoSeleccionado?.destino && (
-                  <span className="text-xs text-gray-400">{productoSeleccionado.destino}</span>
+                {productoSeleccionado && (
+                  <span className="text-xs text-gray-400">
+                    {productoSeleccionado.destino ?? 'Sin destino'}
+                    {productoSeleccionado.precioDesde != null
+                      ? ` · ${formatMonto(productoSeleccionado.precioDesde)} ${productoSeleccionado.moneda ?? ''}`
+                      : ' · sin precio configurado'}
+                  </span>
                 )}
               </label>
               <label className="flex flex-col gap-1 text-[13px] text-gray-500">
@@ -308,23 +324,31 @@ export default function VentaFormModal({ venta, onClose, onSaved }: Props) {
                   onChange={(e) => {
                     const valor = e.target.value
                     setCampo('tarifaId', valor)
+                    // NO limpiamos productoId: el usuario puede seleccionar ambos
                     if (valor) {
                       setCampo('cotizacionId', '')
                       const tarifa = tarifas.find((t) => String(t.id) === valor)
-                      if (tarifa) aplicarMonto(tarifa.precio)
+                      if (tarifa) aplicarMonto(tarifa.precioFinal ?? tarifa.precio)
                     }
                   }}
                 >
                   <option value="">Seleccionar tarifa</option>
                   {tarifas.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.servicio} · {t.destino} · {formatMonto(t.precio)}
+                      {t.servicio} · {t.destino} · {formatMonto(t.precioFinal ?? t.precio)}
+                      {t.descuentoPorcentaje
+                        ? ` (-${Number(t.descuentoPorcentaje)}% promoción)`
+                        : ''}
                     </option>
                   ))}
                 </select>
                 {tarifaSeleccionada && (
                   <span className="text-xs text-gray-400">
-                    {tarifaSeleccionada.proveedor} · {formatMonto(tarifaSeleccionada.precio)}
+                    {tarifaSeleccionada.proveedor} ·{' '}
+                    {formatMonto(tarifaSeleccionada.precioFinal ?? tarifaSeleccionada.precio)}
+                    {tarifaSeleccionada.promocionNombre
+                      ? ` · ${tarifaSeleccionada.promocionNombre} (-${Number(tarifaSeleccionada.descuentoPorcentaje ?? 0)}%)`
+                      : ''}
                   </span>
                 )}
               </label>

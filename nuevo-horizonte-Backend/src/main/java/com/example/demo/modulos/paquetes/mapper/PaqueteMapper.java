@@ -1,8 +1,10 @@
 package com.example.demo.modulos.paquetes.mapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.example.demo.modulos.catalogo.entity.Destino;
 import com.example.demo.modulos.paquetes.dto.KpiPaquetesDTO;
@@ -43,7 +45,30 @@ public final class PaqueteMapper {
 		return new PaqueteDTO(
 				paquete.getId(),
 				paquete.getNombre(),
-				paquete.getDestino() != null ? paquete.getDestino().getNombre() : null);
+				paquete.getDestino() != null ? paquete.getDestino().getNombre() : null,
+				precioDesdeEfectivo(paquete),
+				paquete.getMoneda());
+	}
+
+	/**
+	 * Precio "desde" que se usa para autocompletar una cotizacion o venta: el
+	 * precio manual del paquete si esta cargado; si no, el menor precio positivo
+	 * entre sus opciones (simple, doble, triple, nino).
+	 */
+	public static BigDecimal precioDesdeEfectivo(Paquete paquete) {
+		BigDecimal manual = paquete.getPrecioDesde();
+		if (manual != null && manual.signum() > 0) {
+			return manual;
+		}
+		if (paquete.getOpciones() == null) {
+			return null;
+		}
+		return paquete.getOpciones().stream()
+				.flatMap(opcion -> Stream.of(opcion.getPrecioSimple(), opcion.getPrecioDoble(),
+						opcion.getPrecioTriple(), opcion.getPrecioNino()))
+				.filter(precio -> precio != null && precio.signum() > 0)
+				.min(BigDecimal::compareTo)
+				.orElse(null);
 	}
 
 	public static PaqueteListaDTO toListaDTO(Paquete paquete) {

@@ -42,6 +42,11 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, Long
 	int marcarUnaLeida(@Param("idUsuario") Long idUsuario, @Param("id") Long id);
 
 	@Modifying
+	@Query("update Notificacion n set n.leida = false, n.fechaLeida = null "
+			+ "where n.usuario.id = :idUsuario and n.id = :id")
+	int marcarUnaNoLeida(@Param("idUsuario") Long idUsuario, @Param("id") Long id);
+
+	@Modifying
 	@Query("update Notificacion n set n.leida = true, n.fechaLeida = CURRENT_TIMESTAMP "
 			+ "where n.usuario.id = :idUsuario and n.leida = false")
 	int marcarTodasLeidas(@Param("idUsuario") Long idUsuario);

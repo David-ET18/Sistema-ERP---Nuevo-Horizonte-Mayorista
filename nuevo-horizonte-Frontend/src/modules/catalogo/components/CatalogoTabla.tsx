@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, SVGProps } from 'react'
 
 import type { FiltrosCatalogo, Paginacion } from '../types'
@@ -6,7 +6,20 @@ import { colorEtiqueta } from '../utils/tagColor'
 import CatalogoFormModal, { type ValoresCatalogo } from './CatalogoFormModal'
 import { extractErrorMessage } from '@/api/http'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import DensityToggle from '@/components/DensityToggle'
 import DetalleModal from '@/components/DetalleModal'
+import type { FilaDetalle } from '@/components/DetalleModal'
+import EmptyState from '@/components/EmptyState'
+import { AvisoCambioCard } from '@/components/AvisoCambio'
+import { useTableDensity } from '@/hooks/useTableDensity'
+import {
+  descripcionAfectada,
+  esAccionNegativa,
+  resaltadoDeCampo,
+  valorAnteriorDeCampo,
+} from '@/modules/notificaciones/utils/cambio'
+import type { ContextoCambio } from '@/modules/notificaciones/utils/cambio'
+import { useDestacarCambio } from '@/modules/notificaciones/hooks/useDestacarCambio'
 import {
   canCreateModule,
   canDeleteModule,
@@ -58,6 +71,10 @@ interface Props<T extends ItemCatalogo> {
   guardar: (valores: ValoresCatalogo, editando: T | null) => Promise<void>
   eliminar: (id: number) => Promise<void>
   onCambio: () => void
+  /** Registro que debe abrirse y resaltarse al llegar desde una notificación. */
+  destacarId?: number | null
+  /** Contexto del aviso para pintar el antes/después. */
+  cambio?: ContextoCambio | null
 }
 
 /** Columnas fijas: una descripcion muy larga no debe poder ensanchar la tabla ni la pagina. */
@@ -77,19 +94,17 @@ function FilaEsqueleto() {
   return (
     <tr className="border-b border-gray-100 last:border-0">
       <td className="px-3 py-3.5">
-        <div className="mx-auto flex w-28 flex-col items-center gap-1.5">
-          <div className="h-3.5 w-28 animate-pulse rounded bg-gray-200" />
-          <div className="h-2.5 w-20 animate-pulse rounded bg-gray-100" />
-        </div>
+        <div className="skeleton mx-auto h-3.5 w-28" />
+        <div className="skeleton mx-auto mt-1.5 h-2.5 w-20" />
       </td>
       <td className="px-3 py-3.5">
-        <div className="mx-auto h-5 w-20 animate-pulse rounded-full bg-gray-100" />
+        <div className="skeleton mx-auto h-5 w-20 rounded-full" />
       </td>
       <td className="px-3 py-3.5">
-        <div className="mx-auto h-5 w-16 animate-pulse rounded-full bg-gray-100" />
+        <div className="skeleton mx-auto h-5 w-16 rounded-full" />
       </td>
       <td className="px-3 py-3.5">
-        <div className="mx-auto h-3 w-24 animate-pulse rounded bg-gray-100" />
+        <div className="skeleton mx-auto h-3 w-24" />
       </td>
       <td className="px-4 py-3.5" />
     </tr>
@@ -125,6 +140,8 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
   guardar,
   eliminar,
   onCambio,
+  destacarId = null,
+  cambio = null,
 }: Props<T>) {
   const [filtros, setFiltros] = useState<FiltrosCatalogo>(FILTROS_INICIALES)
   const [page, setPage] = useState(0)
@@ -139,7 +156,31 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
   const [editando, setEditando] = useState<T | null>(null)
   const [aEliminar, setAEliminar] = useState<T | null>(null)
   const [aVer, setAVer] = useState<T | null>(null)
+  const [destacadoCerrado, setDestacadoCerrado] = useState(false)
+  const abiertoRef = useRef(false)
   const toast = useToastStore((s) => s.show)
+  const { densidad, setDensidad } = useTableDensity()
+  const { claseFila } = useDestacarCambio()
+
+  const negativo = cambio ? esAccionNegativa(cambio.accion) : false
+  const referencia = cambio ? descripcionAfectada(cambio) : null
+
+  // Abre el detalle (ojo) del registro destacado cuando la página ya cargó.
+  useEffect(() => {
+    if (abiertoRef.current || !destacarId) return
+    const item = data?.content.find((registro) => registro.id === destacarId)
+    if (!item) return
+    abiertoRef.current = true
+    setAVer(item)
+  }, [destacarId, data])
+
+  function marca(etiqueta: string): Pick<FilaDetalle, 'resaltado' | 'valorAnterior'> {
+    if (!cambio) return {}
+    return {
+      resaltado: resaltadoDeCampo(cambio, etiqueta) ?? undefined,
+      valorAnterior: valorAnteriorDeCampo(cambio, etiqueta),
+    }
+  }
 
   const puedeCrear = canCreateModule(MODULO)
   const puedeEditar = canUpdateModule(MODULO)
@@ -336,8 +377,12 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
 
       {/* Tabla */}
       <div className="relative overflow-hidden rounded-xl border border-gray-200/70 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full table-fixed text-sm">
+        <div className="max-h-[calc(100vh-13rem)] overflow-auto">
+          <table
+            className={`tabla-datos tabla-sticky tabla-zebra tabla-filas w-full table-fixed text-sm ${
+              densidad === 'compacta' ? 'tabla-compacta' : ''
+            }`}
+          >
             <Colgroup />
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50/80 text-center text-[11px] uppercase tracking-wide text-gray-500">
@@ -355,7 +400,11 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
                 data?.content.map((item) => {
                   const grupo = obtenerGrupo(item)
                   return (
-                    <tr key={item.id} className="border-b border-gray-100 transition-colors last:border-b-0 hover:bg-gray-50/70">
+                    <tr
+                      key={item.id}
+                      data-notif-id={item.id}
+                      className={`animate-fade-up border-b border-gray-100 last:border-b-0 ${claseFila(item.id)}`}
+                    >
                       <td className="min-w-0 px-3 py-3.5 text-center">
                         <p className="truncate font-medium text-gray-900" title={item.nombre}>
                           {item.nombre}
@@ -367,7 +416,7 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
                       <td className="px-3 py-3.5 text-center">
                         {grupo ? (
                           <span
-                            className={`inline-flex max-w-full items-center truncate rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset ${colorEtiqueta(grupo)}`}
+                            className={`inline-flex max-w-full cursor-default items-center truncate rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1 ring-inset transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:shadow-sm ${colorEtiqueta(grupo)}`}
                           >
                             {grupo}
                           </span>
@@ -377,13 +426,17 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
                       </td>
                       <td className="px-3 py-3.5 text-center">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset transition-colors duration-300 ${
                             item.activo
                               ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/15'
                               : 'bg-gray-100 text-gray-500 ring-gray-400/15'
                           }`}
                         >
-                          <span className={`h-1.5 w-1.5 rounded-full ${item.activo ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              item.activo ? 'punto-pulso bg-emerald-500' : 'bg-gray-400'
+                            }`}
+                          />
                           {item.activo ? 'Activo' : 'Inactivo'}
                         </span>
                       </td>
@@ -436,40 +489,46 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
 
               {sinResultados && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-14">
-                    <div className="flex flex-col items-center gap-2 text-center">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-gray-400">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <p className="text-sm font-medium text-gray-700">
-                        {hayFiltros ? `No hay ${plural} que coincidan con los filtros` : `Todavía no hay ${plural}`}
-                      </p>
-                      {hayFiltros ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFiltros(FILTROS_INICIALES)
-                            recargar(true)
-                          }}
-                          className="cursor-pointer text-[13px] font-medium text-blue-600 hover:text-blue-700"
-                        >
-                          Limpiar filtros
-                        </button>
-                      ) : (
-                        puedeCrear && (
+                  <td colSpan={5} className="px-4">
+                    <EmptyState
+                      compact
+                      icon={<Icon className="h-5 w-5" />}
+                      title={
+                        hayFiltros ? `No hay ${plural} que coincidan con los filtros` : `Todavía no hay ${plural}`
+                      }
+                      description={
+                        hayFiltros
+                          ? 'Prueba con otro término de búsqueda o limpia los filtros.'
+                          : `Crea el primer ${singular} para empezar a usarlo en tarifas, paquetes y cotizaciones.`
+                      }
+                      action={
+                        hayFiltros ? (
                           <button
                             type="button"
                             onClick={() => {
-                              setEditando(null)
-                              setFormAbierto(true)
+                              setFiltros(FILTROS_INICIALES)
+                              recargar(true)
                             }}
-                            className="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-[13px] font-medium text-white hover:bg-blue-700"
+                            className="cursor-pointer text-[13px] font-medium text-blue-600 hover:text-blue-700"
                           >
-                            <IconPlus className="h-3.5 w-3.5" /> Crear {singular}
+                            Limpiar filtros
                           </button>
+                        ) : (
+                          puedeCrear && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditando(null)
+                                setFormAbierto(true)
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-blue-700"
+                            >
+                              <IconPlus className="h-3.5 w-3.5" /> Crear {singular}
+                            </button>
+                          )
                         )
-                      )}
-                    </div>
+                      }
+                    />
                   </td>
                 </tr>
               )}
@@ -484,6 +543,7 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
                 Mostrando <span className="font-medium text-gray-700">{desde}–{hasta}</span> de{' '}
                 <span className="font-medium text-gray-700">{data?.totalElements}</span> {plural}
               </p>
+              <DensityToggle value={densidad} onChange={setDensidad} />
               <select
                 className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-700 focus:outline-none"
                 value={size}
@@ -615,13 +675,41 @@ export default function CatalogoTabla<T extends ItemCatalogo>({
           titulo={aVer.nombre}
           subtitulo={capitalizar(singular)}
           filas={[
-            { etiqueta: etiquetaGrupo, valor: obtenerGrupo(aVer) ?? '-' },
-            { etiqueta: 'Descripción', valor: aVer.descripcion || '-' },
-            { etiqueta: 'Estado', valor: aVer.activo ? 'Activo' : 'Inactivo' },
+            { etiqueta: 'Nombre', valor: aVer.nombre, ...marca('Nombre') },
+            { etiqueta: etiquetaGrupo, valor: obtenerGrupo(aVer) ?? '-', ...marca(etiquetaGrupo) },
+            { etiqueta: 'Descripción', valor: aVer.descripcion || '-', ...marca('Descripción') },
+            { etiqueta: 'Estado', valor: aVer.activo ? 'Activo' : 'Inactivo', ...marca('Estado') },
             { etiqueta: 'Registrado', valor: formatDate(aVer.fechaCreacion) },
           ]}
           onClose={() => setAVer(null)}
-        />
+        >
+          {cambio && <AvisoCambioCard contexto={cambio} />}
+        </DetalleModal>
+      )}
+
+      {!aVer && cambio && negativo && destacarId !== null && !destacadoCerrado && (
+        <DetalleModal
+          titulo={`${capitalizar(singular)} eliminado`}
+          subtitulo={referencia ?? undefined}
+          filas={[]}
+          onClose={() => setDestacadoCerrado(true)}
+        >
+          <AvisoCambioCard contexto={cambio} />
+          <div className="aviso-cambio-rojo flex flex-col gap-1.5 rounded-xl border border-red-300 bg-red-50/80 px-4 py-4">
+            <p className="text-[13px] font-semibold text-red-800">
+              Este {singular} ya no está disponible
+            </p>
+            <p className="text-[12px] leading-relaxed text-red-700/85">
+              El aviso corresponde a una eliminación o desactivación. El registro se conserva en el
+              historial del módulo para no perder trazabilidad.
+            </p>
+            {referencia && (
+              <p className="aviso-campo-eliminado mt-1 inline-flex w-fit items-center rounded-md px-2 py-1 text-[12.5px] font-semibold">
+                {referencia}
+              </p>
+            )}
+          </div>
+        </DetalleModal>
       )}
     </div>
   )

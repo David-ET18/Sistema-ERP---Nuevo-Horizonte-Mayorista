@@ -11,5 +11,6 @@ public record CotizacionRequest(
 		LocalDate fechaViaje,
 		String serviciosAdicionales,
 		BigDecimal margenPorcentaje,
+		String estado,
 		List<CotizacionLineaRequest> lineas) {
 }

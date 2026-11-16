@@ -22,6 +22,12 @@ import { formatDate } from '@/utils/format'
 import AgenciaFormModal from '../components/AgenciaFormModal'
 import AgenciaDetalleModal from '../components/AgenciaDetalleModal'
 import {
+  cambioDelDetalle,
+  useAbrirDestacado,
+  useDesplazarAFila,
+  useDestacarCambio,
+} from '@/modules/notificaciones/hooks/useDestacarCambio'
+import {
   IconBuilding,
   IconCheckCircle,
   IconChevronLeft,
@@ -60,6 +66,11 @@ export default function GestionAgenciasPage() {
   const [detalleId, setDetalleId] = useState<number | null>(null)
   const [aEliminar, setAEliminar] = useState<AgenciaLista | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+
+  // Notificación → abrir la vista previa (ojo) de la agencia exacta.
+  const { contexto: contextoCambio, claseFila } = useDestacarCambio()
+  useAbrirDestacado(contextoCambio.id, setDetalleId)
+  useDesplazarAFila(contextoCambio.id, Boolean(data))
 
   const puedeCrear = canCreateModule(MODULO)
   const puedeEditar = canUpdateModule(MODULO)
@@ -283,7 +294,7 @@ export default function GestionAgenciasPage() {
 
       <div className="overflow-hidden rounded-xl bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="tabla-datos tabla-zebra tabla-filas w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-gray-500">
                 <th className="px-4 py-3 font-semibold">Razón Social</th>
@@ -304,7 +315,11 @@ export default function GestionAgenciasPage() {
                   const logo = a.logoUrl ? a.logoUrl : null
 
                   return (
-                    <tr key={a.id} className="border-t border-gray-100 hover:bg-gray-50/60">
+                    <tr
+                      key={a.id}
+                      data-notif-id={a.id}
+                      className={`border-t border-gray-100 hover:bg-gray-50/60 ${claseFila(a.id)}`}
+                    >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
@@ -501,6 +516,7 @@ export default function GestionAgenciasPage() {
             setEditando(a)
           }}
           puedeEditar={puedeEditar}
+          cambio={cambioDelDetalle(contextoCambio, detalleId)}
         />
       )}
 

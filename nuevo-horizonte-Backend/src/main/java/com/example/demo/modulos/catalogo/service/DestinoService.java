@@ -23,6 +23,7 @@ import com.example.demo.modulos.catalogo.entity.Destino;
 import com.example.demo.modulos.catalogo.mapper.DestinoMapper;
 import com.example.demo.modulos.catalogo.repository.DestinoRepository;
 import com.example.demo.modulos.notificaciones.service.NotificacionService;
+import com.example.demo.util.Cambios;
 import com.example.demo.util.Specifications;
 import com.example.demo.util.Textos;
 
@@ -113,10 +114,14 @@ public class DestinoService {
 		Destino destino = new Destino();
 		DestinoMapper.aplicar(destino, request);
 		Destino guardado = destinoRepository.save(destino);
-		notificar("Nuevo destino: " + guardado.getNombre(),
+		notificar(guardado.getId(), "CREADO", "Nuevo destino: " + guardado.getNombre(),
 				"Se creó el destino " + guardado.getNombre() + " (" + guardado.getPais() + ").",
-				"País: " + guardado.getPais() + " · Estado: "
-						+ (guardado.isActivo() ? "activo" : "inactivo"));
+				new Cambios()
+						.addForzado("Nombre", null, guardado.getNombre())
+						.addForzado("País", null, guardado.getPais())
+						.addForzado("Descripción", null, guardado.getDescripcion())
+						.addForzado("Estado", null, guardado.isActivo() ? "Activo" : "Inactivo")
+						.toString());
 		return DestinoMapper.toDetalleDTO(guardado);
 	}
 
@@ -124,12 +129,25 @@ public class DestinoService {
 	public DestinoDetalleDTO actualizar(Long id, DestinoRequest request) {
 		validarUnico(request, id);
 		Destino destino = obtener(id);
+
+		String nombreAnterior = destino.getNombre();
+		String paisAnterior = destino.getPais();
+		String descripcionAnterior = destino.getDescripcion();
+		boolean activoAnterior = destino.isActivo();
+
 		DestinoMapper.aplicar(destino, request);
 		Destino guardado = destinoRepository.save(destino);
-		notificar("Destino actualizado: " + guardado.getNombre(),
+
+		String detalle = new Cambios()
+				.add("Nombre", nombreAnterior, guardado.getNombre())
+				.add("País", paisAnterior, guardado.getPais())
+				.add("Descripción", descripcionAnterior, guardado.getDescripcion())
+				.add("Estado", activoAnterior ? "Activo" : "Inactivo", guardado.isActivo() ? "Activo" : "Inactivo")
+				.toString();
+
+		notificar(guardado.getId(), "ACTUALIZADO", "Destino actualizado: " + guardado.getNombre(),
 				"Se actualizó el destino " + guardado.getNombre() + " (" + guardado.getPais() + ").",
-				"País: " + guardado.getPais() + " · Estado: "
-						+ (guardado.isActivo() ? "activo" : "inactivo"));
+				detalle.isBlank() ? "No se detectaron cambios visibles." : detalle);
 		return DestinoMapper.toDetalleDTO(guardado);
 	}
 
@@ -145,7 +163,7 @@ public class DestinoService {
 		try {
 			destinoRepository.delete(destino);
 			destinoRepository.flush();
-			notificar("Destino eliminado: " + nombre,
+			notificar(id, "ELIMINADO", "Destino eliminado: " + nombre,
 					"Se eliminó el destino " + nombre + " (" + pais + ").",
 					"País: " + pais);
 		}
@@ -158,6 +176,14 @@ public class DestinoService {
 	private void notificar(String titulo, String mensaje, String detalle) {
 		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
 				NotificacionService.TIPO_CATALOGO, "/catalogo",
+				notificacionService.actorActual(), detalle);
+	}
+
+	/** Variante que abre y resalta el destino exacto en el catalogo. */
+	private void notificar(Long id, String accion, String titulo, String mensaje, String detalle) {
+		String enlace = "/catalogo?destacar=" + id + "&accion=" + accion + "&vista=destinos";
+		notificacionService.crearParaUsuariosActivos(titulo, mensaje,
+				NotificacionService.TIPO_CATALOGO, enlace,
 				notificacionService.actorActual(), detalle);
 	}
 

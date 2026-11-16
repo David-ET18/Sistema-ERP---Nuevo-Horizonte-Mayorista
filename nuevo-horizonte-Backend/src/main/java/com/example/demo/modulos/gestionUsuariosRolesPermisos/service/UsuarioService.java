@@ -67,7 +67,23 @@ public class UsuarioService {
 		usuario.setFechaCreacion(java.time.LocalDateTime.now());
 
 		asignarRoles(usuario, request.rolIds());
-		return UsuarioMapper.toDTO(usuarioRepository.save(usuario));
+		Usuario guardado = usuarioRepository.save(usuario);
+
+		// Aviso solo para administración: alta de cuentas es una acción sensible.
+		String roles = request.rolIds() == null || request.rolIds().isEmpty()
+				? "ninguno"
+				: nombresRoles(new HashSet<>(request.rolIds()));
+		notificacionService.crearParaAdministradores(
+				"Nuevo usuario registrado",
+				"Se creó el usuario \u00AB" + guardado.getUsername() + "\u00BB.",
+				NotificacionService.TIPO_USUARIO,
+				"/gestion-usuarios-roles-permisos/usuarios",
+				notificacionService.actorActual(),
+				"Usuario: " + guardado.getUsername()
+						+ " · Email: " + (guardado.getEmail() == null ? "-" : guardado.getEmail())
+						+ " · Roles: " + roles,
+				guardado.getId());
+		return UsuarioMapper.toDTO(guardado);
 	}
 
 	@Transactional
