@@ -187,7 +187,7 @@ export default function AgenciaFormModal({ agencia, registradasEsteMes, onClose,
     }
   }
 
-  const logoVisible = preview ?? logoAgenciaUrl(agencia?.id, logoNombre)
+  const logoVisible = preview ?? logoAgenciaUrl(agencia?.id ?? null, logoNombre)
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/45" onClick={onClose}>

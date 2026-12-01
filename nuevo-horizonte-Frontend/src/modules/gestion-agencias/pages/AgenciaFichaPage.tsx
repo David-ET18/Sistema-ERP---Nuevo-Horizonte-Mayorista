@@ -105,7 +105,7 @@ export default function AgenciaFichaPage() {
   }
 
   const nombreVisible = agencia ? agencia.nombreComercial || agencia.razonSocial : ''
-  const logo = agencia ? logoAgenciaUrl(agencia.id, agencia.logoUrl ?? agencia.logoNombre) : null
+  const logo = agencia ? logoAgenciaUrl(agencia.id, agencia.logoUrl) : null
 
   return (
     <section className="flex flex-col gap-4">
@@ -210,7 +210,7 @@ export default function AgenciaFichaPage() {
 
             {!loadingLista &&
               lista.map((a) => {
-                const logoItem = agencia ? logoAgenciaUrl(agencia.id, agencia.logoUrl ?? agencia.logoNombre) : null
+                const logoItem = agencia ? logoAgenciaUrl(agencia.id, agencia.logoUrl) : null
                 const activa = seleccionadaId === a.id
                 return (
                   <button
