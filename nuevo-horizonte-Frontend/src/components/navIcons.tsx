@@ -189,3 +189,13 @@ export function NavRolesIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function NavSoporteIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3.5" />
+      <path d="m5.8 5.8 3.2 3.2M18.2 5.8l-3.2 3.2M5.8 18.2l3.2-3.2M18.2 18.2l-3.2-3.2" />
+    </svg>
+  )
+}

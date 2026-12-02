@@ -30,16 +30,22 @@ import {
   NavReservasIcon,
   NavRolesIcon,
   NavSeguimientoIcon,
+  NavSoporteIcon,
   NavTarifasIcon,
   NavUsuariosIcon,
   NavVentasIcon,
 } from '@/components/navIcons'
+
+/** Mesa de ayuda (osTicket), aparte del ERP: cada agencia reporta un incidente ahi. */
+const URL_SOPORTE = 'https://nhcore-soporte.duckdns.org'
 
 interface NavItem {
   to: string
   label: string
   module: string
   Icon: (props: SVGProps<SVGSVGElement>) => ReactElement
+  /** Si es true, abre en una pestaña nueva en vez de navegar dentro del SPA. */
+  external?: boolean
 }
 
 interface NavSection {
@@ -89,6 +95,20 @@ const NAV_SECTIONS: NavSection[] = ORDEN_GRUPOS.map((label) => ({
   })),
 })).filter((section) => section.items.length > 0)
 
+/** Enlace externo a la mesa de ayuda, fuera del sistema de permisos por modulo. */
+const SECCION_SOPORTE: NavSection = {
+  label: 'Soporte',
+  items: [
+    {
+      to: URL_SOPORTE,
+      label: 'Incidencias',
+      module: '',
+      Icon: NavSoporteIcon,
+      external: true,
+    },
+  ],
+}
+
 /** Azul corporativo del menú lateral (mismo tono que nh-core). */
 const SIDEBAR_COLOR = '#143b72'
 
@@ -126,10 +146,13 @@ export default function Layout() {
   const colorPrimario = roles.length > 0 ? getRoleColor(roles[0]) : DEFAULT_ROLE_COLOR
   const rolPrincipal = roles[0]?.nombre ?? 'Sin rol'
 
-  const visibleSections = NAV_SECTIONS.map((section) => ({
-    ...section,
-    items: section.items.filter((item) => canReadModule(item.module)),
-  })).filter((section) => section.items.length > 0)
+  const visibleSections = [
+    ...NAV_SECTIONS.map((section) => ({
+      ...section,
+      items: section.items.filter((item) => canReadModule(item.module)),
+    })).filter((section) => section.items.length > 0),
+    SECCION_SOPORTE,
+  ]
 
   function handleLogout() {
     logout()
@@ -161,28 +184,40 @@ export default function Layout() {
                 {section.label}
               </p>
               <ul className="flex flex-col gap-0.5">
-                {section.items.map(({ to, label, Icon }) => {
-                  const active = isActive(to)
+                {section.items.map(({ to, label, Icon, external }) => {
+                  const active = !external && isActive(to)
+                  const claseItem = `group relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                    active ? 'bg-white/[0.16] font-semibold' : 'font-normal hover:bg-white/10'
+                  }`
+                  const contenido = (
+                    <>
+                      {active && (
+                        <span className="absolute -left-1 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sky-300" />
+                      )}
+                      <Icon
+                        className={`h-[19px] w-[19px] shrink-0 transition-opacity ${
+                          active ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
+                        }`}
+                      />
+                      <span className="truncate">{label}</span>
+                    </>
+                  )
                   return (
                     <li key={to}>
-                      <button
-                        type="button"
-                        onClick={() => navigate(to)}
-                        aria-current={active ? 'page' : undefined}
-                        className={`group relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
-                          active ? 'bg-white/[0.16] font-semibold' : 'font-normal hover:bg-white/10'
-                        }`}
-                      >
-                        {active && (
-                          <span className="absolute -left-1 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sky-300" />
-                        )}
-                        <Icon
-                          className={`h-[19px] w-[19px] shrink-0 transition-opacity ${
-                            active ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
-                          }`}
-                        />
-                        <span className="truncate">{label}</span>
-                      </button>
+                      {external ? (
+                        <a href={to} target="_blank" rel="noopener noreferrer" className={claseItem}>
+                          {contenido}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => navigate(to)}
+                          aria-current={active ? 'page' : undefined}
+                          className={claseItem}
+                        >
+                          {contenido}
+                        </button>
+                      )}
                     </li>
                   )
                 })}
