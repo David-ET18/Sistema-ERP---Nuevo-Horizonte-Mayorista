@@ -13,7 +13,7 @@ import {
 } from '@/modules/gestion-usuarios-roles-permisos/utils/roleColor'
 import { canReadModule } from '@/modules/gestion-usuarios-roles-permisos/utils/permissions'
 import { MODULOS } from '@/config/modulos'
-import { BellIcon, ChevronDownIcon, LogoutIcon, SearchIcon, UsersIcon } from '@/components/icons'
+import { BellIcon, ChevronDownIcon, IconAlertTriangle, LogoutIcon, SearchIcon, UsersIcon } from '@/components/icons'
 import {
   NavAgenciasIcon,
   NavCatalogoIcon,
@@ -30,7 +30,6 @@ import {
   NavReservasIcon,
   NavRolesIcon,
   NavSeguimientoIcon,
-  NavSoporteIcon,
   NavTarifasIcon,
   NavUsuariosIcon,
   NavVentasIcon,
@@ -250,11 +249,11 @@ export default function Layout() {
               href={URL_SOPORTE}
               target="_blank"
               rel="noopener noreferrer"
-              className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-              aria-label="Reportar incidencia"
-              title="Reportar incidencia"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] font-medium text-amber-700 transition-colors hover:border-amber-300 hover:bg-amber-100"
+              title="Reportar una incidencia"
             >
-              <NavSoporteIcon className="h-5 w-5" />
+              <IconAlertTriangle className="h-4 w-4" />
+              ¿Presentas una incidencia?
             </a>
 
             {/* Notificaciones */}
