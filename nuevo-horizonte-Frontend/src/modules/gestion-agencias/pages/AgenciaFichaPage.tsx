@@ -351,7 +351,7 @@ export default function AgenciaFichaPage() {
 
                 <div className="px-5 pb-5">
                   <div className="-mt-9 flex items-end gap-3.5">
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white text-base font-semibold text-blue-900 shadow-md ring-1 ring-gray-200/70">
+                    <div className="relative z-10 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white text-base font-semibold text-blue-900 shadow-md ring-1 ring-gray-200/70">
                       {logo ? (
                         <img src={logo} alt="" className="h-full w-full object-cover" />
                       ) : (
