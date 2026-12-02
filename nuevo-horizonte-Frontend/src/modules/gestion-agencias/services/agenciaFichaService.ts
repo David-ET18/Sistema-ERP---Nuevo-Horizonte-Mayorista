@@ -24,3 +24,7 @@ export function historialComercial(id: number): Promise<HistorialComercialItem[]
 export function notasSeguimiento(id: number): Promise<NotaSeguimiento[]> {
   return http.get(`${BASE}/ficha/${id}/notas-seguimiento`).then((r) => r.data)
 }
+
+export function crearNotaSeguimiento(id: number, tipo: string, notas: string): Promise<NotaSeguimiento> {
+  return http.post(`${BASE}/ficha/${id}/notas-seguimiento`, { tipo, notas }).then((r) => r.data)
+}

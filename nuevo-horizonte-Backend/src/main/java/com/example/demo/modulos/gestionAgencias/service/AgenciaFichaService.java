@@ -14,17 +14,22 @@ import org.springframework.util.StringUtils;
 
 import com.example.demo.modulos.cotizaciones.entity.Cotizacion;
 import com.example.demo.modulos.cotizaciones.repository.CotizacionRepository;
+import com.example.demo.exception.NotFoundException;
 import com.example.demo.modulos.gestionAgencias.dto.AgenciaFichaResumenDTO;
 import com.example.demo.modulos.gestionAgencias.dto.HistorialComercialItemDTO;
 import com.example.demo.modulos.gestionAgencias.dto.NotaSeguimientoDTO;
+import com.example.demo.modulos.gestionAgencias.dto.NotaSeguimientoRequest;
 import com.example.demo.modulos.gestionAgencias.dto.ResumenComercialDTO;
 import com.example.demo.modulos.gestionAgencias.entity.Agencia;
 import com.example.demo.modulos.gestionAgencias.entity.InteraccionAgencia;
 import com.example.demo.modulos.gestionAgencias.mapper.AgenciaMapper;
 import com.example.demo.modulos.gestionAgencias.repository.AgenciaRepository;
 import com.example.demo.modulos.gestionAgencias.repository.InteraccionAgenciaRepository;
+import com.example.demo.modulos.gestionUsuariosRolesPermisos.entity.Usuario;
+import com.example.demo.modulos.gestionUsuariosRolesPermisos.repository.UsuarioRepository;
 import com.example.demo.modulos.ventas.entity.Venta;
 import com.example.demo.modulos.ventas.repository.VentaRepository;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
  * Arma la vista "Agencias / Clientes B2B" (lista + panel de detalle tipo
@@ -40,13 +45,16 @@ public class AgenciaFichaService {
 	private final VentaRepository ventaRepository;
 	private final CotizacionRepository cotizacionRepository;
 	private final InteraccionAgenciaRepository interaccionAgenciaRepository;
+	private final UsuarioRepository usuarioRepository;
 
 	public AgenciaFichaService(AgenciaRepository agenciaRepository, VentaRepository ventaRepository,
-	                           CotizacionRepository cotizacionRepository, InteraccionAgenciaRepository interaccionAgenciaRepository) {
+	                           CotizacionRepository cotizacionRepository, InteraccionAgenciaRepository interaccionAgenciaRepository,
+	                           UsuarioRepository usuarioRepository) {
 		this.agenciaRepository = agenciaRepository;
 		this.ventaRepository = ventaRepository;
 		this.cotizacionRepository = cotizacionRepository;
 		this.interaccionAgenciaRepository = interaccionAgenciaRepository;
+		this.usuarioRepository = usuarioRepository;
 	}
 
 	public List<AgenciaFichaResumenDTO> listar(String q) {
@@ -119,6 +127,25 @@ public class AgenciaFichaService {
 				.stream()
 				.map(this::toNotaDTO)
 				.toList();
+	}
+
+	@org.springframework.transaction.annotation.Transactional
+	public NotaSeguimientoDTO crearNota(Long agenciaId, NotaSeguimientoRequest request) {
+		Agencia agencia = agenciaRepository.findById(agenciaId)
+				.orElseThrow(() -> new NotFoundException("Agencia no encontrada con id " + agenciaId));
+
+		InteraccionAgencia interaccion = new InteraccionAgencia();
+		interaccion.setAgencia(agencia);
+		interaccion.setTipo(request.tipo());
+		interaccion.setNotas(request.notas());
+		interaccion.setUsuarioRegistro(usuarioActual());
+
+		return toNotaDTO(interaccionAgenciaRepository.save(interaccion));
+	}
+
+	private Usuario usuarioActual() {
+		String username = SecurityContextHolder.getContext().getAuthentication().getName();
+		return usuarioRepository.findByUsername(username).orElse(null);
 	}
 
 	private NotaSeguimientoDTO toNotaDTO(InteraccionAgencia interaccion) {

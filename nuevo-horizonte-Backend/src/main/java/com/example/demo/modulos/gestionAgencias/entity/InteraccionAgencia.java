@@ -15,10 +15,8 @@ import java.time.LocalDateTime;
 
 /**
  * Bitacora de interacciones con una agencia (llamadas, correos, reuniones,
- * notas). Es el modelo INTERACCION_AGENCIA del diseno. Este modulo
- * (gestionAgencias) solo LEE esta tabla para mostrar el panel "Notas de
- * seguimiento" de la ficha 360; crearlas/editarlas es responsabilidad del
- * modulo "Seguimiento Comercial" (ModuloCatalogo.SEGUIMIENTO_COMERCIAL).
+ * notas). Es el modelo INTERACCION_AGENCIA del diseno, usado por el panel
+ * "Notas de seguimiento" de la ficha 360 de gestionAgencias.
  */
 @Entity
 @Table(name = "interaccion_agencia", schema = "ventas")

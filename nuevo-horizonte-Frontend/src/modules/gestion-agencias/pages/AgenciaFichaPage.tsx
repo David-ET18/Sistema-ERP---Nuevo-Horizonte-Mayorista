@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import type { Agencia } from '../types'
 import type { AgenciaFichaResumen, HistorialComercialItem, NotaSeguimiento, ResumenComercial } from '../ficha-types'
 import {
+  crearNotaSeguimiento,
   detalleAgenciaFicha,
   historialComercial as cargarHistorial,
   listarFicha,
@@ -14,6 +15,8 @@ import { logoAgenciaUrl } from '../services/agenciaService'
 import { extractErrorMessage } from '@/api/http'
 import { formatDate } from '@/utils/format'
 import PageHeader from '@/components/PageHeader'
+import ModalMarca from '@/components/ModalMarca'
+import { useToastStore } from '@/store/toastStore'
 import {
   IconBriefcase,
   IconBuilding,
@@ -32,6 +35,13 @@ import {
   IconX,
 } from '@/components/icons'
 
+const TIPOS_NOTA = [
+  { valor: 'NOTA', etiqueta: 'Nota' },
+  { valor: 'LLAMADA', etiqueta: 'Llamada' },
+  { valor: 'EMAIL', etiqueta: 'Correo' },
+  { valor: 'REUNION', etiqueta: 'Reunión' },
+]
+
 export default function AgenciaFichaPage() {
   const [q, setQ] = useState('')
   const [lista, setLista] = useState<AgenciaFichaResumen[]>([])
@@ -44,6 +54,12 @@ export default function AgenciaFichaPage() {
   const [historial, setHistorial] = useState<HistorialComercialItem[]>([])
   const [notas, setNotas] = useState<NotaSeguimiento[]>([])
   const [loadingDetalle, setLoadingDetalle] = useState(false)
+
+  const [notaModalAbierto, setNotaModalAbierto] = useState(false)
+  const [notaTipo, setNotaTipo] = useState('NOTA')
+  const [notaTexto, setNotaTexto] = useState('')
+  const [guardandoNota, setGuardandoNota] = useState(false)
+  const toast = useToastStore((s) => s.show)
 
   function recargarLista() {
     setLoadingLista(true)
@@ -98,6 +114,27 @@ export default function AgenciaFichaPage() {
       })
       .catch((err) => setError(extractErrorMessage(err)))
       .finally(() => setLoadingLista(false))
+  }
+
+  function abrirModalNota() {
+    setNotaTipo('NOTA')
+    setNotaTexto('')
+    setNotaModalAbierto(true)
+  }
+
+  async function guardarNota() {
+    if (!seleccionadaId || !notaTexto.trim()) return
+    setGuardandoNota(true)
+    try {
+      const nueva = await crearNotaSeguimiento(seleccionadaId, notaTipo, notaTexto.trim())
+      setNotas((prev) => [nueva, ...prev])
+      setNotaModalAbierto(false)
+      toast('Nota registrada', 'success')
+    } catch (err) {
+      toast(extractErrorMessage(err), 'error')
+    } finally {
+      setGuardandoNota(false)
+    }
   }
 
   function formatMoneda(valor: number) {
@@ -514,9 +551,8 @@ export default function AgenciaFichaPage() {
                   </h3>
                   <button
                     type="button"
-                    disabled
-                    title="Se registran desde el módulo de Seguimiento Comercial"
-                    className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg bg-gray-100 px-2.5 py-1.5 text-[11px] font-medium text-gray-400"
+                    onClick={abrirModalNota}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand/10 px-2.5 py-1.5 text-[11px] font-medium text-brand transition-colors hover:bg-brand/15"
                   >
                     <IconPlus className="h-3.5 w-3.5" />
                     Agregar
@@ -530,7 +566,7 @@ export default function AgenciaFichaPage() {
                     </span>
                     <p className="mt-2 text-[12.5px] font-medium text-gray-600">Sin notas registradas</p>
                     <p className="mt-0.5 text-[11.5px] text-gray-400">
-                      Las llamadas, correos y reuniones se registran desde Seguimiento Comercial.
+                      Registra llamadas, correos, reuniones o notas con el botón "Agregar".
                     </p>
                   </div>
                 ) : (
@@ -564,6 +600,102 @@ export default function AgenciaFichaPage() {
           </>
         )}
       </div>
+
+      {notaModalAbierto && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-4"
+          onClick={() => setNotaModalAbierto(false)}
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="animate-modal-pop w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ModalMarca />
+            <div className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
+                    <IconInfo className="h-5 w-5" />
+                  </span>
+                  <div className="pt-1">
+                    <h3 className="text-[15px] font-semibold text-gray-900">Nueva nota de seguimiento</h3>
+                    <p className="mt-1 text-[13px] text-gray-500">
+                      Registra una llamada, correo, reunión o nota para {nombreVisible}.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNotaModalAbierto(false)}
+                  aria-label="Cerrar"
+                  className="cursor-pointer rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                >
+                  <IconX className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-3">
+                <div>
+                  <label className="text-[12px] font-semibold text-gray-600">Tipo</label>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {TIPOS_NOTA.map((t) => (
+                      <button
+                        key={t.valor}
+                        type="button"
+                        onClick={() => setNotaTipo(t.valor)}
+                        className={`cursor-pointer rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                          notaTipo === t.valor
+                            ? 'bg-brand text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                      >
+                        {t.etiqueta}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[12px] font-semibold text-gray-600">Detalle</label>
+                  <textarea
+                    autoFocus
+                    rows={4}
+                    value={notaTexto}
+                    onChange={(e) => setNotaTexto(e.target.value)}
+                    placeholder="Escribe el detalle de la interacción..."
+                    className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-[13px] text-gray-800 placeholder:text-gray-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNotaModalAbierto(false)}
+                  disabled={guardandoNota}
+                  className="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void guardarNota()}
+                  disabled={guardandoNota || !notaTexto.trim()}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {guardandoNota && (
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  )}
+                  {guardandoNota ? 'Guardando…' : 'Guardar nota'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
