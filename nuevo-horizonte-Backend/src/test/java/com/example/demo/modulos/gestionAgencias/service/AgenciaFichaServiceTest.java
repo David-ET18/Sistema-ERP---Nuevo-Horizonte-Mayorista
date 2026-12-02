@@ -21,6 +21,7 @@ import com.example.demo.modulos.gestionAgencias.entity.InteraccionAgencia;
 import com.example.demo.modulos.gestionAgencias.repository.AgenciaRepository;
 import com.example.demo.modulos.gestionAgencias.repository.InteraccionAgenciaRepository;
 import com.example.demo.modulos.gestionUsuariosRolesPermisos.entity.Usuario;
+import com.example.demo.modulos.gestionUsuariosRolesPermisos.repository.UsuarioRepository;
 import com.example.demo.modulos.paquetes.entity.Paquete;
 import com.example.demo.modulos.ventas.entity.Venta;
 import com.example.demo.modulos.ventas.repository.VentaRepository;
@@ -40,12 +41,15 @@ class AgenciaFichaServiceTest {
 	@Mock
 	private InteraccionAgenciaRepository interaccionAgenciaRepository;
 
+	@Mock
+	private UsuarioRepository usuarioRepository;
+
 	private AgenciaFichaService service;
 
 	@BeforeEach
 	void setUp() {
 		service = new AgenciaFichaService(agenciaRepository, ventaRepository, cotizacionRepository,
-				interaccionAgenciaRepository);
+				interaccionAgenciaRepository, usuarioRepository);
 	}
 
 	@Test
