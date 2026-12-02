@@ -44,8 +44,6 @@ interface NavItem {
   label: string
   module: string
   Icon: (props: SVGProps<SVGSVGElement>) => ReactElement
-  /** Si es true, abre en una pestaña nueva en vez de navegar dentro del SPA. */
-  external?: boolean
 }
 
 interface NavSection {
@@ -95,20 +93,6 @@ const NAV_SECTIONS: NavSection[] = ORDEN_GRUPOS.map((label) => ({
   })),
 })).filter((section) => section.items.length > 0)
 
-/** Enlace externo a la mesa de ayuda, fuera del sistema de permisos por modulo. */
-const SECCION_SOPORTE: NavSection = {
-  label: 'Soporte',
-  items: [
-    {
-      to: URL_SOPORTE,
-      label: 'Incidencias',
-      module: '',
-      Icon: NavSoporteIcon,
-      external: true,
-    },
-  ],
-}
-
 /** Azul corporativo del menú lateral (mismo tono que nh-core). */
 const SIDEBAR_COLOR = '#143b72'
 
@@ -146,13 +130,10 @@ export default function Layout() {
   const colorPrimario = roles.length > 0 ? getRoleColor(roles[0]) : DEFAULT_ROLE_COLOR
   const rolPrincipal = roles[0]?.nombre ?? 'Sin rol'
 
-  const visibleSections = [
-    ...NAV_SECTIONS.map((section) => ({
-      ...section,
-      items: section.items.filter((item) => canReadModule(item.module)),
-    })).filter((section) => section.items.length > 0),
-    SECCION_SOPORTE,
-  ]
+  const visibleSections = NAV_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => canReadModule(item.module)),
+  })).filter((section) => section.items.length > 0)
 
   function handleLogout() {
     logout()
@@ -184,40 +165,28 @@ export default function Layout() {
                 {section.label}
               </p>
               <ul className="flex flex-col gap-0.5">
-                {section.items.map(({ to, label, Icon, external }) => {
-                  const active = !external && isActive(to)
-                  const claseItem = `group relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
-                    active ? 'bg-white/[0.16] font-semibold' : 'font-normal hover:bg-white/10'
-                  }`
-                  const contenido = (
-                    <>
-                      {active && (
-                        <span className="absolute -left-1 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sky-300" />
-                      )}
-                      <Icon
-                        className={`h-[19px] w-[19px] shrink-0 transition-opacity ${
-                          active ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
-                        }`}
-                      />
-                      <span className="truncate">{label}</span>
-                    </>
-                  )
+                {section.items.map(({ to, label, Icon }) => {
+                  const active = isActive(to)
                   return (
                     <li key={to}>
-                      {external ? (
-                        <a href={to} target="_blank" rel="noopener noreferrer" className={claseItem}>
-                          {contenido}
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => navigate(to)}
-                          aria-current={active ? 'page' : undefined}
-                          className={claseItem}
-                        >
-                          {contenido}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => navigate(to)}
+                        aria-current={active ? 'page' : undefined}
+                        className={`group relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-[13.5px] text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                          active ? 'bg-white/[0.16] font-semibold' : 'font-normal hover:bg-white/10'
+                        }`}
+                      >
+                        {active && (
+                          <span className="absolute -left-1 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sky-300" />
+                        )}
+                        <Icon
+                          className={`h-[19px] w-[19px] shrink-0 transition-opacity ${
+                            active ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
+                          }`}
+                        />
+                        <span className="truncate">{label}</span>
+                      </button>
                     </li>
                   )
                 })}
@@ -275,6 +244,18 @@ export default function Layout() {
                 placeholder="Buscar..."
               />
             </label>
+
+            {/* Soporte / incidencias (osTicket, fuera del ERP) */}
+            <a
+              href={URL_SOPORTE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+              aria-label="Reportar incidencia"
+              title="Reportar incidencia"
+            >
+              <NavSoporteIcon className="h-5 w-5" />
+            </a>
 
             {/* Notificaciones */}
             <button

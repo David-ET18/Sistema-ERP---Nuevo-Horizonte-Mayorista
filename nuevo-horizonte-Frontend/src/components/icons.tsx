@@ -448,3 +448,14 @@ export function IconSoporte(props: IconProps) {
     </svg>
   )
 }
+
+/** Icono de incidencia: ticket con signo de alerta. */
+export function IconIncidencia(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" {...iconBase(props)}>
+      <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z" />
+      <path d="M12 8v4" />
+      <circle cx="12" cy="15.3" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
