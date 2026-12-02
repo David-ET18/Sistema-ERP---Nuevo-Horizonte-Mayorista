@@ -92,9 +92,52 @@ services:
     expose:
       - "5678"
 
+  # Soporte / gestion de incidentes
+  osticket_db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: osticket
+      MYSQL_USER: osticket
+      MYSQL_PASSWORD: ${OSTICKET_DB_PASSWORD:?Define OSTICKET_DB_PASSWORD en tu .env}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - osticket_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  osticket:
+    image: restovuds/osticket:1.18.4-php8.4.27
+    restart: unless-stopped
+    depends_on:
+      osticket_db:
+        condition: service_healthy
+    environment:
+      DB_HOST: osticket_db
+      DB_NAME: osticket
+      DB_USER: osticket
+      DB_PASS: ${OSTICKET_DB_PASSWORD:?Define OSTICKET_DB_PASSWORD en tu .env}
+      INSTALL_SECRET: ${OSTICKET_INSTALL_SECRET:?Define OSTICKET_INSTALL_SECRET en tu .env}
+      INSTALL_URL: https://${OSTICKET_DOMAIN:-localhost}/
+      INSTALL_NAME: Nuevo Horizonte - Soporte
+      INSTALL_EMAIL: ${OSTICKET_ADMIN_EMAIL:-}
+      ADMIN_FIRSTNAME: ${OSTICKET_ADMIN_FIRSTNAME:-Admin}
+      ADMIN_LASTNAME: ${OSTICKET_ADMIN_LASTNAME:-Soporte}
+      ADMIN_EMAIL: ${OSTICKET_ADMIN_EMAIL:-}
+      ADMIN_USER: ${OSTICKET_ADMIN_USER:?Define OSTICKET_ADMIN_USER en tu .env}
+      ADMIN_PASS: ${OSTICKET_ADMIN_PASS:?Define OSTICKET_ADMIN_PASS en tu .env}
+      TIMEZONE: America/Bogota
+      TRUSTED_PROXIES: "*"
+    expose:
+      - "80"
+
 volumes:
   db_data:
   backend_uploads:
   certbot_conf:
   certbot_www:
   n8n_data:
+  osticket_db_data:
