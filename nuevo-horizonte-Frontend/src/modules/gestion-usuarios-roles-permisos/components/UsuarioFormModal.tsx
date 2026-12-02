@@ -224,7 +224,7 @@ export default function UsuarioFormModal({
                 className={errores.email ? inputClaseError : inputClase}
                 value={email}
                 onChange={(e) => {
-                  borrador.setCampo('email', quitarDigitos(e.target.value))
+                  borrador.setCampo('email', e.target.value)
                   limpiarError('email')
                 }}
                 placeholder="nombre@nuevohorizonte.pe"
