@@ -339,26 +339,18 @@ export default function AgenciaFichaPage() {
             <div className="flex min-w-0 flex-col gap-5">
               {/* Tarjeta principal */}
               <div className="overflow-hidden rounded-2xl border border-gray-200/70 bg-white shadow-sm">
-                <div className="relative h-20 overflow-hidden bg-gradient-to-r from-brand via-blue-700 to-sky-500">
-                  <span className="absolute -right-8 -top-12 h-40 w-40 rounded-full bg-white/10" />
-                  <span className="absolute -bottom-14 right-20 h-32 w-32 rounded-full bg-white/10" />
-                  <span className="absolute -top-10 left-1/3 h-28 w-28 rounded-full bg-white/5" />
-                  <span className="absolute top-3 left-5 inline-flex items-center gap-1.5 text-[10.5px] font-medium tracking-wide text-white/80 uppercase">
-                    <IconBuilding className="h-3.5 w-3.5" />
-                    Ficha de agencia
-                  </span>
-                </div>
+                <div className="h-1.5 bg-gradient-to-r from-brand via-blue-700 to-sky-500" />
 
-                <div className="px-5 pb-5">
-                  <div className="-mt-8 flex items-end gap-4">
-                    <div className="relative z-10 flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white text-lg font-semibold text-blue-900 shadow-md ring-1 ring-gray-200/70">
+                <div className="p-5">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-brand to-sky-500 text-lg font-semibold text-white shadow-sm">
                       {logo ? (
                         <img src={logo} alt="" className="h-full w-full object-cover" />
                       ) : (
                         nombreVisible.slice(0, 2).toUpperCase()
                       )}
                     </div>
-                    <div className="min-w-0 flex-1 pb-0.5">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="truncate text-lg font-semibold text-gray-900">{nombreVisible}</h2>
                         {agencia.esPrioritaria && (
@@ -383,9 +375,10 @@ export default function AgenciaFichaPage() {
                           </span>
                         )}
                       </div>
-                      {agencia.nombreComercial && (
-                        <p className="mt-0.5 truncate text-[12.5px] text-gray-500">{agencia.razonSocial}</p>
-                      )}
+                      <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] text-gray-500">
+                        <IconBuilding className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                        {agencia.nombreComercial ? agencia.razonSocial : 'Ficha de agencia'}
+                      </p>
                     </div>
                   </div>
 
