@@ -15,7 +15,7 @@ set -e
 
 cd "$(dirname "$0")"
 
-CARPETA_REMOTA="${RCLONE_REMOTE:-gdrive:NuevoHorizonte-Backups}"
+CARPETA_REMOTA="${RCLONE_REMOTE:-b2:nhcore-backups}"
 FECHA=$(date +%Y%m%d_%H%M%S)
 TMP=$(mktemp -d)
 PAQUETE="respaldo_${FECHA}.tar.gz"
